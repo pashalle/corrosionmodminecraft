@@ -140,6 +140,28 @@ jobs:
           mod_registry = (root / 'main/java/com/corrosion/registry/ModRegistry.java').read_text(encoding='utf-8')
           assert 'PARTICLES.register("rust_particle"' in mod_registry, 'rust particle is not registered under corrosion:rust_particle'
           assert rust_particle_count > 0, 'no rusted biome uses the registered rust particle'
+          # Rusted variants must have item models, a backward-compatible particle ID,
+          # and source-delegated state/interaction behaviour.
+          rusted_list = json.loads((root / 'main/resources/assets/corrosion/rusted_blocks.json').read_text(encoding='utf-8'))
+          rusted_item_dir = root / 'main/resources/assets/corrosion/models/item'
+          missing_rusted_items = [name for name in rusted_list if not (rusted_item_dir / f'{name}.json').is_file()]
+          assert not missing_rusted_items, f'missing rusted item models: {missing_rusted_items[:10]}'
+          rusted_items_without_parent = []
+          for name in rusted_list:
+              model = json.loads((rusted_item_dir / f'{name}.json').read_text(encoding='utf-8'))
+              assert model.get('parent') == f'corrosion:block/{name}', f'{name}: item model parent mismatch'
+          registry_src = (root / 'main/java/com/corrosion/registry/ModRegistry.java').read_text(encoding='utf-8')
+          client_setup_src = (root / 'main/java/com/corrosion/client/ClientSetup.java').read_text(encoding='utf-8')
+          rusted_block_src = (root / 'main/java/com/corrosion/block/RustedBlock.java').read_text(encoding='utf-8')
+          model_hook_src = (root / 'main/java/com/corrosion/client/RustedModelHooks.java').read_text(encoding='utf-8')
+          baked_model_src = (root / 'main/java/com/corrosion/client/model/RustedBakedModel.java').read_text(encoding='utf-8')
+          assert 'PARTICLES.register("rust"' in registry_src, 'corrosion:rust particle alias missing'
+          assert 'RUST_PARTICLE_ALIAS.get()' in client_setup_src, 'particle alias has no client provider'
+          assert 'candidateSources::add' in registry_src and 'sourceId.getNamespace().equals("minecraft")' in registry_src, 'dynamic modded block discovery is not using a registry snapshot'
+          for method in ('getStateForPlacement', 'updateShape', 'useWithoutItem', 'useItemOn', 'getFluidState', 'isPathfindable', 'getSignal', 'getAnalogOutputSignal'):
+              assert method in rusted_block_src, f'rusted source-behaviour delegation missing: {method}'
+          assert 'ModelEvent.ModifyBakingResult' in model_hook_src and 'stateToModelLocation' in model_hook_src, 'rusted block models do not use original blockstate models'
+          assert 'rustSprite' in baked_model_src and 'sourceState' in baked_model_src, 'rusted baked-model overlay is incomplete'
           print('Specification coverage checks passed:', ', '.join(checks), '+ Crusted Armadillo texture')
           PY
       - name: Build and test
