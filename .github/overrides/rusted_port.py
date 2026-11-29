@@ -67,6 +67,8 @@ tasks.named("jar", Jar).configure {
 
 toml_file = root / "main/resources/META-INF/neoforge.mods.toml"
 toml = toml_file.read_text(encoding="utf-8")
+if 'issueTrackerURL=' not in toml:
+    toml = toml.replace('loaderVersion="[1,)"\\n', 'loaderVersion="[1,)"\\nissueTrackerURL="https://github.com/ripiters/Rusted/issues/"\\n', 1)
 if 'modId="rusted"' not in toml:
     toml += r'''
 
