@@ -784,6 +784,25 @@ replace_once(
     "return updated.getBlock() == source ? stateFromSource(updated) : updated;",
 )
 
+# Snapshot the source registry before registering new rusted blocks; adding
+# registry entries while iterating BuiltInRegistries.BLOCK mutates the registry.
+# Only discover third-party blocks here: vanilla sources are already covered by
+# the maintained rusted_blocks.json list.
+replace_once(
+    "main/java/com/corrosion/registry/ModRegistry.java",
+    """                for (Block source : BuiltInRegistries.BLOCK) {
+                    ResourceLocation sourceId = BuiltInRegistries.BLOCK.getKey(source);
+                    if (sourceId == null || sourceId.getNamespace().equals("corrosion")
+                            || RUSTED_BY_SOURCE.containsKey(source)""",
+    """                List<Block> candidateSources = new ArrayList<>();
+                BuiltInRegistries.BLOCK.forEach(candidateSources::add);
+                for (Block source : candidateSources) {
+                    ResourceLocation sourceId = BuiltInRegistries.BLOCK.getKey(source);
+                    if (sourceId == null || sourceId.getNamespace().equals("corrosion")
+                            || sourceId.getNamespace().equals("minecraft")
+                            || RUSTED_BY_SOURCE.containsKey(source)""",
+)
+
 # The runtime map drives all models. These JSON parents remove the 1,043
 # missing rusted item-model warnings in installations using the bundled list.
 rusted_entries = json.loads((root / "main/resources/assets/corrosion/rusted_blocks.json").read_text(encoding="utf-8"))
