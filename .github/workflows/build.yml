@@ -71,6 +71,10 @@ jobs:
           git -C "$PROJECT_DIR" -c user.name='Corrosion CI' -c user.email='corrosion-ci@example.invalid' commit -qm 'Baseline source before specification patch'
           xz --decompress --stdout /tmp/spec-v3.patch.xz > /tmp/spec-v3.patch
           git -C "$PROJECT_DIR" apply --binary /tmp/spec-v3.patch
+      - name: Apply audited correctness fixes
+        shell: bash
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: python "$GITHUB_WORKSPACE/.github/overrides/audit_fixes.py"
       - name: Validate specification coverage
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: |
@@ -108,6 +112,19 @@ jobs:
           assert (aw, ah, ad, ac) == (64, 32, 8, 6), (aw, ah, ad, ac)
           water_registry = (root / 'main/java/com/corrosion/registry/ModRegistry.java').read_text(encoding='utf-8')
           assert water_registry.count('.noLootTable().liquid().replaceable());') == 2, 'both contaminated-water block variants must be replaceable'
+          corrosion_src = (root / 'main/java/com/corrosion/corrosion/Corrosion.java').read_text(encoding='utf-8')
+          water_src = (root / 'main/java/com/corrosion/block/ContaminatedWaterBlock.java').read_text(encoding='utf-8')
+          events_src = (root / 'main/java/com/corrosion/corrosion/EngineEvents.java').read_text(encoding='utf-8')
+          registry_src = (root / 'main/java/com/corrosion/registry/ModRegistry.java').read_text(encoding='utf-8')
+          glass_src = (root / 'main/java/com/corrosion/item/GlassArmorMaterial.java').read_text(encoding='utf-8')
+          rust_tier_src = (root / 'main/java/com/corrosion/item/RustTier.java').read_text(encoding='utf-8')
+          assert 'isStandaloneFluidBlock(state)' in corrosion_src, 'waterlogged solids must not be replaced by contaminated fluid'
+          assert 'Corrosion.isStandaloneFluidBlock(state)' in water_src, 'fluid spread must distinguish waterlogged blocks'
+          assert 'isWetWeatherAt' in corrosion_src, 'snow precipitation handling missing'
+          assert 'ModRegistry.MICROGLASS' in events_src and 'ModRegistry.GLASSSHARDED' in events_src, 'glass mirror effects not wired to food/healing'
+          assert 'minecraft:stripped_oak_wood' in registry_src and 'minecraft:bamboo_block' in registry_src, 'hollowed wood source coverage incomplete'
+          assert 'CHESTPLATE, 2' in glass_src and '4.0f, 0.4f' not in glass_src, 'glass armour must remain below leather protection'
+          assert 'return 16;' in rust_tier_src, 'rust tool durability should be below gold'
           print('Specification coverage checks passed:', ', '.join(checks), '+ Crusted Armadillo texture')
           PY
       - name: Build and test
