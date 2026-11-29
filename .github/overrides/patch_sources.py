@@ -10,6 +10,16 @@ def replace_once(path: str, old: str, new: str, count: int = 1) -> None:
         raise SystemExit(f'{path}: expected {count} occurrence(s), found {actual} for patch {old[:90]!r}')
     file.write_text(text.replace(old, new), encoding='utf-8')
 
+# Liquid blocks must be replaceable so players can place blocks inside
+# contaminated water just as they can inside vanilla water. Apply to both
+# source and flowing block registrations.
+replace_once(
+    'main/java/com/corrosion/registry/ModRegistry.java',
+    'BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).noCollission().strength(100.0f).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY).noLootTable().liquid());',
+    'BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).noCollission().strength(100.0f).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY).noLootTable().liquid().replaceable());',
+    count=2,
+)
+
 # Preserve the source block's physical properties, so plant-like blocks remain
 # pass-through and non-colliding after rust infection.
 replace_once(
