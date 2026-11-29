@@ -51,13 +51,14 @@ jobs:
           cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/textures/block/flaky_rust.png" main/resources/assets/corrosion/textures/block/flaky_rust.png
           cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/textures/block/rust_shell.png" main/resources/assets/corrosion/textures/block/rust_shell.png
           python "$GITHUB_WORKSPACE/.github/overrides/patch_sources.py"
-      - name: Apply specification expansion patch
+      - name: Apply verified specification patch
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
         run: |
           set -euo pipefail
-          cat .github/overrides/spec-v3-part1.b64 .github/overrides/spec-v3-part2.b64 .github/overrides/spec-v3-part3.b64 .github/overrides/spec-v3-part4.b64 > /tmp/spec-v3.patch.xz.b64
+          cat .github/overrides/spec-v3-fixed-part1.b64 .github/overrides/spec-v3-fixed-part2.b64 .github/overrides/spec-v3-fixed-part3.b64 .github/overrides/spec-v3-fixed-part4.b64 .github/overrides/spec-v3-fixed-part5.b64 .github/overrides/spec-v3-fixed-part6.b64 > /tmp/spec-v3.patch.xz.b64
+          test "$(wc -c < /tmp/spec-v3.patch.xz.b64)" -eq 20492
           base64 --decode /tmp/spec-v3.patch.xz.b64 > /tmp/spec-v3.patch.xz
           xz --test /tmp/spec-v3.patch.xz
           mkdir -p "$PROJECT_DIR"
