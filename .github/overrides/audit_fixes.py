@@ -803,6 +803,35 @@ replace_once(
                             || RUSTED_BY_SOURCE.containsKey(source)""",
 )
 
+# Align source callbacks with the NeoForge/Minecraft 1.21.1 signatures.
+# The three spawn/occlusion predicates are copied by Properties.ofFullCopy and
+# are not overridable Block methods in this target version.
+replace_once(
+    "main/java/com/corrosion/block/RustedBlock.java",
+    """    @Override
+    protected boolean isSuffocating(BlockState state, BlockGetter level, BlockPos pos) {
+        return stateToSource(state).isSuffocating(level, pos);
+    }
+
+    @Override
+    protected boolean isViewBlocking(BlockState state, BlockGetter level, BlockPos pos) {
+        return stateToSource(state).isViewBlocking(level, pos);
+    }
+
+    @Override
+    protected boolean isValidSpawn(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.entity.EntityType<?> entityType) {
+        return stateToSource(state).isValidSpawn(level, pos, entityType);
+    }
+
+""",
+    "",
+)
+replace_once(
+    "main/java/com/corrosion/block/RustedBlock.java",
+    "stateToSource(state).onProjectileHit(level, hit.getBlockPos(), hit, projectile);",
+    "stateToSource(state).onProjectileHit(level, stateToSource(state), hit, projectile);",
+)
+
 # The runtime map drives all models. These JSON parents remove the 1,043
 # missing rusted item-model warnings in installations using the bundled list.
 rusted_entries = json.loads((root / "main/resources/assets/corrosion/rusted_blocks.json").read_text(encoding="utf-8"))
