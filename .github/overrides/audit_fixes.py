@@ -873,3 +873,405 @@ replace_once("main/java/com/corrosion/block/RustedEntityBlock.java", "import jav
 replace_once("main/java/com/corrosion/block/RustedEntityBlock.java", "    @Override\n    @Nullable\n    public BlockEntity newBlockEntity", "    @Override\n    public BlockEntity newBlockEntity")
 replace_once("main/java/com/corrosion/block/RustedEntityBlock.java", "    @Override\n    @Nullable\n    public <T extends BlockEntity> BlockEntityTicker<T> getTicker", "    @Override\n    public <T extends BlockEntity> BlockEntityTicker<T> getTicker")
 replace_once("main/java/com/corrosion/block/RustedEntityBlock.java", "        return (tickLevel, pos, rustedState, blockEntity) ->\n                sourceTicker.tick(tickLevel, pos, stateToSource(rustedState), blockEntity);", "        return (tickLevel, pos, rustedState, blockEntity) -> {\n            BlockState sourceState = stateToSource(rustedState);\n            blockEntity.setBlockState(sourceState);\n            sourceTicker.tick(tickLevel, pos, sourceState, blockEntity);\n        };")
+
+
+# 17) Clip rust pixels to pixels present in the source texture. The source
+# alpha mask is projected through each baked quad's UV-to-position mapping,
+# so cutout textures and partial/non-cube models keep their original silhouette.
+rusted_model_source = r"""package com.corrosion.client.model;
+
+import com.corrosion.block.RustedBlock;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.client.renderer.block.model.ItemOverrides;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.client.extensions.IBakedModelExtension;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.common.util.TriState;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public final class RustedBakedModel implements BakedModel {
+    private static final int VERTEX_STRIDE = 8;
+    private static final int UV_OFFSET = 4;
+    private final BakedModel original;
+    private final RustedBlock rustedBlock;
+    private final TextureAtlasSprite rustSprite;
+
+    public RustedBakedModel(BakedModel original, RustedBlock rustedBlock, TextureAtlasSprite rustSprite) {
+        this.original = original;
+        this.rustedBlock = rustedBlock;
+        this.rustSprite = rustSprite;
+    }
+
+    private BlockState sourceState(BlockState state) {
+        return state != null && rustedBlock != null ? rustedBlock.stateToSource(state) : state;
+    }
+
+    private List<BakedQuad> overlay(List<BakedQuad> baseQuads) {
+        if (rustSprite == null || baseQuads.isEmpty()) return baseQuads;
+        List<BakedQuad> result = new ArrayList<>(baseQuads.size() * 8);
+        result.addAll(baseQuads);
+        for (BakedQuad quad : baseQuads) {
+            TextureAtlasSprite sourceSprite = quad.getSprite();
+            if (sourceSprite != null) {
+                result.addAll(createClippedOverlay(quad, sourceSprite));
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Emits one small overlay quad for each rust texel that overlaps a
+     * non-transparent source texel. This is an alpha-mask intersection, not
+     * a full-face overlay, so transparent texture pixels remain untouched.
+     */
+    private List<BakedQuad> createClippedOverlay(BakedQuad sourceQuad, TextureAtlasSprite sourceSprite) {
+        int sourceWidth = sourceSprite.contents().width();
+        int sourceHeight = sourceSprite.contents().height();
+        int rustWidth = rustSprite.contents().width();
+        int rustHeight = rustSprite.contents().height();
+        if (sourceWidth <= 0 || sourceHeight <= 0 || rustWidth <= 0 || rustHeight <= 0) {
+            return List.of();
+        }
+
+        int[] sourceVertices = sourceQuad.getVertices();
+        float[] sourceU = new float[4];
+        float[] sourceV = new float[4];
+        float sourceURange = sourceSprite.getU1() - sourceSprite.getU0();
+        float sourceVRange = sourceSprite.getV1() - sourceSprite.getV0();
+        if (sourceURange == 0.0F || sourceVRange == 0.0F) return List.of();
+
+        float minU = Float.POSITIVE_INFINITY;
+        float minV = Float.POSITIVE_INFINITY;
+        float maxU = Float.NEGATIVE_INFINITY;
+        float maxV = Float.NEGATIVE_INFINITY;
+        for (int vertex = 0; vertex < 4; vertex++) {
+            int offset = vertex * VERTEX_STRIDE;
+            float atlasU = Float.intBitsToFloat(sourceVertices[offset + UV_OFFSET]);
+            float atlasV = Float.intBitsToFloat(sourceVertices[offset + UV_OFFSET + 1]);
+            sourceU[vertex] = (atlasU - sourceSprite.getU0()) / sourceURange * sourceWidth;
+            sourceV[vertex] = (atlasV - sourceSprite.getV0()) / sourceVRange * sourceHeight;
+            minU = Math.min(minU, sourceU[vertex]);
+            minV = Math.min(minV, sourceV[vertex]);
+            maxU = Math.max(maxU, sourceU[vertex]);
+            maxV = Math.max(maxV, sourceV[vertex]);
+        }
+
+        minU = Math.max(0.0F, minU);
+        minV = Math.max(0.0F, minV);
+        maxU = Math.min((float) sourceWidth, maxU);
+        maxV = Math.min((float) sourceHeight, maxV);
+        if (maxU <= minU || maxV <= minV) return List.of();
+
+        Direction face = sourceQuad.getDirection();
+        UvToPosition mapping = UvToPosition.create(sourceVertices, sourceU, sourceV, face);
+        if (mapping == null) return List.of();
+
+        List<BakedQuad> overlays = new ArrayList<>();
+        for (int rustY = 0; rustY < rustHeight; rustY++) {
+            for (int rustX = 0; rustX < rustWidth; rustX++) {
+                int rustPixel = rustSprite.getPixelRGBA(0, rustX, rustY);
+                int rustAlpha = (rustPixel >>> 24) & 0xFF;
+                if (rustAlpha == 0) continue;
+
+                float cellU0 = rustX * (float) sourceWidth / rustWidth;
+                float cellU1 = (rustX + 1) * (float) sourceWidth / rustWidth;
+                float cellV0 = rustY * (float) sourceHeight / rustHeight;
+                float cellV1 = (rustY + 1) * (float) sourceHeight / rustHeight;
+
+                float u0 = Math.max(cellU0, minU);
+                float u1 = Math.min(cellU1, maxU);
+                float v0 = Math.max(cellV0, minV);
+                float v1 = Math.min(cellV1, maxV);
+                if (u1 <= u0 || v1 <= v0) continue;
+
+                int sourceAlpha = maximumSourceAlpha(sourceSprite, u0, v0, u1, v1);
+                if (sourceAlpha == 0) continue;
+
+                overlays.add(createPixelQuad(
+                        sourceQuad, sourceVertices, sourceU, sourceV, mapping,
+                        u0, v0, u1, v1, face, sourceAlpha, rustX, rustY));
+            }
+        }
+        return overlays;
+    }
+
+    private static int maximumSourceAlpha(
+            TextureAtlasSprite sourceSprite, float u0, float v0, float u1, float v1) {
+        int width = sourceSprite.contents().width();
+        int height = sourceSprite.contents().height();
+        int startX = Math.max(0, (int) Math.floor(u0));
+        int startY = Math.max(0, (int) Math.floor(v0));
+        int endX = Math.min(width, (int) Math.ceil(u1));
+        int endY = Math.min(height, (int) Math.ceil(v1));
+        int maximumAlpha = 0;
+
+        for (int y = startY; y < endY; y++) {
+            for (int x = startX; x < endX; x++) {
+                int alpha = (sourceSprite.getPixelRGBA(0, x, y) >>> 24) & 0xFF;
+                maximumAlpha = Math.max(maximumAlpha, alpha);
+                if (maximumAlpha == 255) return 255;
+            }
+        }
+        return maximumAlpha;
+    }
+
+    private BakedQuad createPixelQuad(
+            BakedQuad sourceQuad,
+            int[] sourceVertices,
+            float[] sourceU,
+            float[] sourceV,
+            UvToPosition mapping,
+            float u0,
+            float v0,
+            float u1,
+            float v1,
+            Direction face,
+            int sourceAlpha,
+            int rustX,
+            int rustY) {
+        float[] cornerU = {u0, u1, u1, u0};
+        float[] cornerV = {v0, v0, v1, v1};
+        if (mapping.reverseWinding()) {
+            float swapU = cornerU[1];
+            cornerU[1] = cornerU[3];
+            cornerU[3] = swapU;
+            float swapV = cornerV[1];
+            cornerV[1] = cornerV[3];
+            cornerV[3] = swapV;
+        }
+
+        int[] vertices = new int[VERTEX_STRIDE * 4];
+        float overlayU = rustSprite.getU(rustX + 0.5F);
+        float overlayV = rustSprite.getV(rustY + 0.5F);
+        for (int vertex = 0; vertex < 4; vertex++) {
+            int offset = vertex * VERTEX_STRIDE;
+            int nearestSourceVertex = nearestSourceVertex(
+                    cornerU[vertex], cornerV[vertex], sourceU, sourceV);
+            System.arraycopy(sourceVertices, nearestSourceVertex * VERTEX_STRIDE,
+                    vertices, offset, VERTEX_STRIDE);
+
+            mapping.writePosition(vertices, offset, cornerU[vertex], cornerV[vertex], face);
+            // The rust sprite supplies its own alpha; vertex alpha clips it to
+            // the source pixel's alpha without multiplying the rust alpha twice.
+            vertices[offset + 3] = (sourceAlpha << 24) | 0x00FFFFFF;
+            // Sample the middle of the rust texel so neighbouring atlas pixels
+            // cannot bleed into this pixel-sized overlay patch.
+            vertices[offset + UV_OFFSET] = Float.floatToRawIntBits(overlayU);
+            vertices[offset + UV_OFFSET + 1] = Float.floatToRawIntBits(overlayV);
+        }
+        return new BakedQuad(vertices, -1, face, rustSprite, false, sourceQuad.hasAmbientOcclusion());
+    }
+
+    private static int nearestSourceVertex(
+            float u, float v, float[] sourceU, float[] sourceV) {
+        int nearest = 0;
+        float nearestDistance = Float.POSITIVE_INFINITY;
+        for (int vertex = 0; vertex < 4; vertex++) {
+            float du = sourceU[vertex] - u;
+            float dv = sourceV[vertex] - v;
+            float distance = du * du + dv * dv;
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = vertex;
+            }
+        }
+        return nearest;
+    }
+
+    /** Affine UV-to-world mapping; handles UV rotation and mirroring on faces. */
+    private static final class UvToPosition {
+        private final float originU;
+        private final float originV;
+        private final float originX;
+        private final float originY;
+        private final float originZ;
+        private final float uAxisX;
+        private final float uAxisY;
+        private final float uAxisZ;
+        private final float vAxisX;
+        private final float vAxisY;
+        private final float vAxisZ;
+        private final boolean reverseWinding;
+
+        private UvToPosition(
+                float originU, float originV,
+                float originX, float originY, float originZ,
+                float uAxisX, float uAxisY, float uAxisZ,
+                float vAxisX, float vAxisY, float vAxisZ,
+                boolean reverseWinding) {
+            this.originU = originU;
+            this.originV = originV;
+            this.originX = originX;
+            this.originY = originY;
+            this.originZ = originZ;
+            this.uAxisX = uAxisX;
+            this.uAxisY = uAxisY;
+            this.uAxisZ = uAxisZ;
+            this.vAxisX = vAxisX;
+            this.vAxisY = vAxisY;
+            this.vAxisZ = vAxisZ;
+            this.reverseWinding = reverseWinding;
+        }
+
+        private static UvToPosition create(
+                int[] vertices, float[] u, float[] v, Direction face) {
+            int origin = -1;
+            int second = -1;
+            int third = -1;
+            float bestDeterminant = 0.0F;
+
+            for (int i = 0; i < 4; i++) {
+                for (int j = i + 1; j < 4; j++) {
+                    for (int k = j + 1; k < 4; k++) {
+                        float determinant = (u[j] - u[i]) * (v[k] - v[i])
+                                - (u[k] - u[i]) * (v[j] - v[i]);
+                        if (Math.abs(determinant) > Math.abs(bestDeterminant)) {
+                            bestDeterminant = determinant;
+                            origin = i;
+                            second = j;
+                            third = k;
+                        }
+                    }
+                }
+            }
+            if (origin < 0 || Math.abs(bestDeterminant) < 1.0E-6F) return null;
+
+            float du1 = u[second] - u[origin];
+            float dv1 = v[second] - v[origin];
+            float du2 = u[third] - u[origin];
+            float dv2 = v[third] - v[origin];
+            float determinant = du1 * dv2 - du2 * dv1;
+
+            float x0 = Float.intBitsToFloat(vertices[origin * VERTEX_STRIDE]);
+            float y0 = Float.intBitsToFloat(vertices[origin * VERTEX_STRIDE + 1]);
+            float z0 = Float.intBitsToFloat(vertices[origin * VERTEX_STRIDE + 2]);
+            float x1 = Float.intBitsToFloat(vertices[second * VERTEX_STRIDE]);
+            float y1 = Float.intBitsToFloat(vertices[second * VERTEX_STRIDE + 1]);
+            float z1 = Float.intBitsToFloat(vertices[second * VERTEX_STRIDE + 2]);
+            float x2 = Float.intBitsToFloat(vertices[third * VERTEX_STRIDE]);
+            float y2 = Float.intBitsToFloat(vertices[third * VERTEX_STRIDE + 1]);
+            float z2 = Float.intBitsToFloat(vertices[third * VERTEX_STRIDE + 2]);
+
+            float p1x = x1 - x0;
+            float p1y = y1 - y0;
+            float p1z = z1 - z0;
+            float p2x = x2 - x0;
+            float p2y = y2 - y0;
+            float p2z = z2 - z0;
+
+            float uAxisX = (p1x * dv2 - p2x * dv1) / determinant;
+            float uAxisY = (p1y * dv2 - p2y * dv1) / determinant;
+            float uAxisZ = (p1z * dv2 - p2z * dv1) / determinant;
+            float vAxisX = (p2x * du1 - p1x * du2) / determinant;
+            float vAxisY = (p2y * du1 - p1y * du2) / determinant;
+            float vAxisZ = (p2z * du1 - p1z * du2) / determinant;
+
+            float normalX = uAxisY * vAxisZ - uAxisZ * vAxisY;
+            float normalY = uAxisZ * vAxisX - uAxisX * vAxisZ;
+            float normalZ = uAxisX * vAxisY - uAxisY * vAxisX;
+            boolean reverse = normalX * face.getStepX()
+                    + normalY * face.getStepY()
+                    + normalZ * face.getStepZ() < 0.0F;
+
+            return new UvToPosition(
+                    u[origin], v[origin], x0, y0, z0,
+                    uAxisX, uAxisY, uAxisZ, vAxisX, vAxisY, vAxisZ, reverse);
+        }
+
+        private boolean reverseWinding() {
+            return reverseWinding;
+        }
+
+        private void writePosition(
+                int[] vertices, int offset, float u, float v, Direction face) {
+            float deltaU = u - originU;
+            float deltaV = v - originV;
+            float x = originX + uAxisX * deltaU + vAxisX * deltaV
+                    + face.getStepX() * 0.0005F;
+            float y = originY + uAxisY * deltaU + vAxisY * deltaV
+                    + face.getStepY() * 0.0005F;
+            float z = originZ + uAxisZ * deltaU + vAxisZ * deltaV
+                    + face.getStepZ() * 0.0005F;
+            vertices[offset] = Float.floatToRawIntBits(x);
+            vertices[offset + 1] = Float.floatToRawIntBits(y);
+            vertices[offset + 2] = Float.floatToRawIntBits(z);
+        }
+    }
+
+    @Override
+    public List<BakedQuad> getQuads(BlockState state, Direction direction, RandomSource random) {
+        return overlay(original.getQuads(sourceState(state), direction, random));
+    }
+
+    @Override
+    public List<BakedQuad> getQuads(BlockState state, Direction direction, RandomSource random,
+                                    ModelData modelData, RenderType renderType) {
+        List<BakedQuad> quads = ((IBakedModelExtension) original)
+                .getQuads(sourceState(state), direction, random, modelData, renderType);
+        return overlay(quads);
+    }
+
+    @Override public boolean useAmbientOcclusion() { return original.useAmbientOcclusion(); }
+    @Override public boolean isGui3d() { return original.isGui3d(); }
+    @Override public boolean usesBlockLight() { return original.usesBlockLight(); }
+    @Override public boolean isCustomRenderer() { return original.isCustomRenderer(); }
+    @Override public TextureAtlasSprite getParticleIcon() { return rustSprite != null ? rustSprite : original.getParticleIcon(); }
+    @Override public ItemTransforms getTransforms() { return original.getTransforms(); }
+    @Override public ItemOverrides getOverrides() { return original.getOverrides(); }
+
+    @Override
+    public List<RenderType> getRenderTypes(ItemStack stack, boolean fabulous) {
+        return ((IBakedModelExtension) original).getRenderTypes(stack, fabulous);
+    }
+
+    @Override
+    public List<BakedModel> getRenderPasses(ItemStack stack, boolean fabulous) {
+        List<BakedModel> passes = ((IBakedModelExtension) original).getRenderPasses(stack, fabulous);
+        if (passes == null || passes.isEmpty()) return List.of(this);
+        return passes.stream().map(model -> (BakedModel) new RustedBakedModel(model, rustedBlock, rustSprite)).toList();
+    }
+
+    @Override
+    public net.neoforged.neoforge.client.ChunkRenderTypeSet getRenderTypes(
+            BlockState state, RandomSource random, ModelData data) {
+        return ((IBakedModelExtension) original).getRenderTypes(sourceState(state), random, data);
+    }
+
+    @Override
+    public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData modelData) {
+        return ((IBakedModelExtension) original).getModelData(level, pos, sourceState(state), modelData);
+    }
+
+    @Override
+    public TriState useAmbientOcclusion(BlockState state, ModelData data, RenderType renderType) {
+        return ((IBakedModelExtension) original).useAmbientOcclusion(sourceState(state), data, renderType);
+    }
+
+    @Override
+    public TextureAtlasSprite getParticleIcon(ModelData data) {
+        return rustSprite != null ? rustSprite : ((IBakedModelExtension) original).getParticleIcon(data);
+    }
+
+    @Override
+    public BakedModel applyTransform(ItemDisplayContext context, PoseStack poseStack, boolean leftHand) {
+        BakedModel transformed = ((IBakedModelExtension) original).applyTransform(context, poseStack, leftHand);
+        return transformed == original ? this : new RustedBakedModel(transformed, rustedBlock, rustSprite);
+    }
+}
+"""
+(root / "main/java/com/corrosion/client/model/RustedBakedModel.java").write_text(
+    rusted_model_source, encoding="utf-8")
+print("Rusted overlay now intersects source texture alpha and follows per-quad UV geometry.")

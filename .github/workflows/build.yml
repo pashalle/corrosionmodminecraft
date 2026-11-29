@@ -162,6 +162,9 @@ jobs:
               assert method in rusted_block_src, f'rusted source-behaviour delegation missing: {method}'
           assert 'ModelEvent.ModifyBakingResult' in model_hook_src and 'stateToModelLocation' in model_hook_src, 'rusted block models do not use original blockstate models'
           assert 'rustSprite' in baked_model_src and 'sourceState' in baked_model_src, 'rusted baked-model overlay is incomplete'
+          assert 'sourceSprite.getPixelRGBA(0, x, y)' in baked_model_src, 'rust overlay does not inspect source texture alpha'
+          assert 'maximumSourceAlpha' in baked_model_src and 'UvToPosition' in baked_model_src, 'rust overlay is not clipped to source pixels through original UV geometry'
+          assert 'rustSprite.getU(rustX + 0.5F)' in baked_model_src and 'sourceAlpha << 24' in baked_model_src, 'rust overlay pixels are not isolated and alpha-masked'
           rusted_entity_src = (root / 'main/java/com/corrosion/block/RustedEntityBlock.java').read_text(encoding='utf-8')
           rusted_registry_src = (root / 'main/java/com/corrosion/registry/ModRegistry.java').read_text(encoding='utf-8')
           corrosion_entity_src = (root / 'main/java/com/corrosion/corrosion/Corrosion.java').read_text(encoding='utf-8')
