@@ -478,7 +478,7 @@ replace_once(
     '    /** Desertification publishes this tag for blocks that other infection mods must leave alone. */\n'
     '    private static final TagKey<Block> DESERTIFICATION_OTHER_MODS_UNINFECTABLE = TagKey.create(\n'
     '            Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("desert", "other_mods_uninfectable"));\n'
-    '    /** Alex\\'s Caves authoritative tag for the sixteen rock-candy block colours. */\n'
+    '    /** Alex Caves authoritative tag for the sixteen rock-candy block colours. */\n'
     '    private static final TagKey<Block> ALEXSCAVES_ROCK_CANDIES = TagKey.create(\n'
     '            Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("alexscaves", "rock_candies"));\n'
 )
@@ -488,7 +488,7 @@ replace_once(
     '                        .ifPresent(fluids::add);\n',
     '                BuiltInRegistries.FLUID.getOptional(ResourceLocation.fromNamespaceAndPath(rl.getNamespace(), "flowing_" + rl.getPath()))\n'
     '                        .ifPresent(fluids::add);\n'
-    '                // Some NeoForge mods, including Alex\\'s Caves, suffix flowing keys with _flowing.\n'
+    '                // Some NeoForge mods, including Alex Caves, suffix flowing keys with _flowing.\n'
     '                BuiltInRegistries.FLUID.getOptional(ResourceLocation.fromNamespaceAndPath(rl.getNamespace(), rl.getPath() + "_flowing"))\n'
     '                        .ifPresent(fluids::add);\n'
 )
@@ -521,7 +521,7 @@ replace_once(
     '        if (isRustFamily(state)) {\n'
     '            return false;\n'
     '        }\n'
-    '        // Honour Desertification\\'s public cross-infection exclusion tag before sand,\n'
+    '        // Honour Desertification public cross-infection exclusion tag before sand,\n'
     '        // wood, leaves, or any other conversion rule is considered.\n'
     '        if (state.is(DESERTIFICATION_OTHER_MODS_UNINFECTABLE)) {\n'
     '            return false;\n'
@@ -536,20 +536,20 @@ replace_once(
 )
 replace_once(
     "main/java/com/corrosion/Config.java",
-    '    private static final ModConfigSpec.ConfigValue<List<? extends String>> COMPAT_CORROSIVE_FLUIDS = BUILDER.comment("Modded fluids that corrode the blocks they touch and are consumed by contaminated water. Full ids. Alex\\'s Caves acid is added automatically when that mod is present.").defineListAllowEmpty("compat.corrosiveFluids", List.of(), () -> "", o -> o instanceof String s && !s.isBlank());\n',
-    '    private static final ModConfigSpec.ConfigValue<List<? extends String>> COMPAT_CORROSIVE_FLUIDS = BUILDER.comment("Modded fluids that corrode blocks they touch and are consumed by contaminated water. Alex\\'s Caves acid and acid_flowing are added automatically when installed.").defineListAllowEmpty("compat.corrosiveFluids", List.of(), () -> "", o -> o instanceof String s && !s.isBlank());\n'
+    '    private static final ModConfigSpec.ConfigValue<List<? extends String>> COMPAT_CORROSIVE_FLUIDS = BUILDER.comment("Modded fluids that corrode the blocks they touch and are consumed by contaminated water. Full ids. Alex Caves acid is added automatically when that mod is present.").defineListAllowEmpty("compat.corrosiveFluids", List.of(), () -> "", o -> o instanceof String s && !s.isBlank());\n',
+    '    private static final ModConfigSpec.ConfigValue<List<? extends String>> COMPAT_CORROSIVE_FLUIDS = BUILDER.comment("Modded fluids that corrode blocks they touch and are consumed by contaminated water. Alex Caves acid and acid_flowing are added automatically when installed.").defineListAllowEmpty("compat.corrosiveFluids", List.of(), () -> "", o -> o instanceof String s && !s.isBlank());\n'
 )
 replace_once(
     "main/java/com/corrosion/Config.java",
     '    private static final ModConfigSpec.ConfigValue<List<? extends String>> COMPAT_SPOTTED_BLOCKS = BUILDER.comment("Modded blocks that grow brown flaky-rust spots instead of being replaced (candy rusting with brown spots). Full ids.").defineListAllowEmpty("compat.brownSpotBlocks", List.of(), () -> "", o -> o instanceof String s && !s.isBlank());\n',
-    '    private static final ModConfigSpec.ConfigValue<List<? extends String>> COMPAT_SPOTTED_BLOCKS = BUILDER.comment("Modded blocks that remain intact and grow brown flaky-rust spots. Alex\\'s Caves Sundrop and rock_candies tag are handled automatically. Full ids.").defineListAllowEmpty("compat.brownSpotBlocks", List.of(), () -> "", o -> o instanceof String s && !s.isBlank());\n'
+    '    private static final ModConfigSpec.ConfigValue<List<? extends String>> COMPAT_SPOTTED_BLOCKS = BUILDER.comment("Modded blocks that remain intact and grow brown flaky-rust spots. Alex Caves Sundrop and rock_candies tag are handled automatically. Full ids.").defineListAllowEmpty("compat.brownSpotBlocks", List.of(), () -> "", o -> o instanceof String s && !s.isBlank());\n'
 )
 
 replace_once(
     "main/java/com/corrosion/corrosion/EngineEvents.java",
     '        StructuralEngine.tick(event.getServer());\n',
     '        StructuralEngine.tick(event.getServer());\n'
-    '        // Add rust-coloured speckles to a spotted Alex\\'s Caves Sundrop rainbow.\n'
+    '        // Add rust-coloured speckles to a spotted Alex Caves Sundrop rainbow.\n'
     '        com.corrosion.compat.SundropRainbowCompat.tick(event.getServer(), tick);\n'
 )
 
