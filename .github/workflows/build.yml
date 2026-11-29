@@ -162,6 +162,18 @@ jobs:
               assert method in rusted_block_src, f'rusted source-behaviour delegation missing: {method}'
           assert 'ModelEvent.ModifyBakingResult' in model_hook_src and 'stateToModelLocation' in model_hook_src, 'rusted block models do not use original blockstate models'
           assert 'rustSprite' in baked_model_src and 'sourceState' in baked_model_src, 'rusted baked-model overlay is incomplete'
+          rusted_entity_src = (root / 'main/java/com/corrosion/block/RustedEntityBlock.java').read_text(encoding='utf-8')
+          rusted_registry_src = (root / 'main/java/com/corrosion/registry/ModRegistry.java').read_text(encoding='utf-8')
+          corrosion_entity_src = (root / 'main/java/com/corrosion/corrosion/Corrosion.java').read_text(encoding='utf-8')
+          mod_entry_src = (root / 'main/java/com/corrosion/CorrosionMod.java').read_text(encoding='utf-8')
+          assert 'source instanceof net.minecraft.world.level.block.EntityBlock' in rusted_registry_src, 'EntityBlock sources are not mapped to their rusted entity wrapper'
+          assert 'sourceEntityBlock.newBlockEntity' in rusted_entity_src and 'sourceEntityBlock.getTicker' in rusted_entity_src, 'source block-entity factory/ticker is not delegated'
+          assert 'registerRustedBlockEntityTypes' in rusted_registry_src and 'neoforge$setValidBlocks' in rusted_registry_src, 'rusted source BlockEntityTypes are not extended'
+          assert 'BlockEntityTypeAddBlocksEvent' in mod_entry_src, 'block-entity valid-block registration event is not connected'
+          assert 'saveWithFullMetadata' in corrosion_entity_src and 'loadWithComponents' in corrosion_entity_src, 'full block-entity data migration missing'
+          assert 'container.getItem(slot).copy()' in corrosion_entity_src and 'container.setItem(slot' in corrosion_entity_src, 'container inventory copy/restore missing'
+          assert 'Never destroy a modded inventory' in corrosion_entity_src, 'block-entity migration fallback missing'
+          assert 'instanceof net.minecraft.world.level.block.EntityBlock' not in rusted_registry_src.split('for (RustedEntry entry',1)[1].split('// Discover blocks',1)[0].replace('source instanceof net.minecraft.world.level.block.EntityBlock',''), 'static BE blocks are still excluded'
           print('Specification coverage checks passed:', ', '.join(checks), '+ Crusted Armadillo texture')
           PY
       - name: Build and test
