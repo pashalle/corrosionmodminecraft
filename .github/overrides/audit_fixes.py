@@ -1275,8 +1275,3 @@ public final class RustedBakedModel implements BakedModel {
 (root / "main/java/com/corrosion/client/model/RustedBakedModel.java").write_text(
     rusted_model_source, encoding="utf-8")
 print("Rusted overlay now intersects source texture alpha and follows per-quad UV geometry.")
-
-
-# Apply the complete Rusted Modern 1.2.2 binary port.
-from runpy import run_path
-run_path(str(Path(__file__).with_name("rusted_port.py")))
