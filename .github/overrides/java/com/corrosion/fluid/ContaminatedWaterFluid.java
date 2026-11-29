@@ -49,8 +49,8 @@ public abstract class ContaminatedWaterFluid extends WaterFluid {
      * when the flow algorithm checks a downward destination.
      */
     @Override
-    protected boolean canBeReplacedWith(FluidState state, BlockGetter getter, BlockPos pos,
-                                        Fluid fluid, Direction direction) {
+    public boolean canBeReplacedWith(FluidState state, BlockGetter getter, BlockPos pos,
+                                    Fluid fluid, Direction direction) {
         return direction == Direction.DOWN && !fluid.is(FluidTags.WATER) && !isSame(fluid);
     }
 
@@ -73,12 +73,12 @@ public abstract class ContaminatedWaterFluid extends WaterFluid {
     }
 
     @Override
-    protected int getSlopeFindDistance(LevelReader level) {
+    public int getSlopeFindDistance(LevelReader level) {
         return 4;
     }
 
     @Override
-    protected int getDropOff(LevelReader level) {
+    public int getDropOff(LevelReader level) {
         return 1;
     }
 
@@ -109,7 +109,7 @@ public abstract class ContaminatedWaterFluid extends WaterFluid {
     }
 
     @Override
-    protected void animateTick(Level level, BlockPos pos, FluidState state, RandomSource random) {
+    public void animateTick(Level level, BlockPos pos, FluidState state, RandomSource random) {
         if (random.nextInt(10) == 0) {
             level.addParticle(ModRegistry.RUST_PARTICLE.get(),
                     pos.getX() + random.nextDouble(), pos.getY() + 0.9D,
@@ -118,7 +118,7 @@ public abstract class ContaminatedWaterFluid extends WaterFluid {
     }
 
     @Override
-    protected BlockState createLegacyBlock(FluidState state) {
+    public BlockState createLegacyBlock(FluidState state) {
         // Preserve vanilla's 0..15 liquid-block level encoding while returning
         // the matching source/flowing block registered by Corrosion.
         return legacyBlock().setValue(LiquidBlock.LEVEL, getLegacyLevel(state));
@@ -143,6 +143,11 @@ public abstract class ContaminatedWaterFluid extends WaterFluid {
 
     /** The partial flowing variant, with vanilla's eight-level state property. */
     public static class Flowing extends ContaminatedWaterFluid {
+        @Override
+        public boolean isSource(FluidState state) {
+            return false;
+        }
+
         @Override
         protected void createFluidStateDefinition(StateDefinition.Builder<Fluid, FluidState> builder) {
             super.createFluidStateDefinition(builder);
