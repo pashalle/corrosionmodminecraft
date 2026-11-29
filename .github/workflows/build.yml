@@ -2,6 +2,8 @@ name: Build Corrosion
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -104,6 +106,8 @@ jobs:
           assert armadillo[:8] == b'\x89PNG\r\n\x1a\n'
           aw, ah, ad, ac = struct.unpack('>IIBB', armadillo[16:26])
           assert (aw, ah, ad, ac) == (64, 32, 8, 6), (aw, ah, ad, ac)
+          water_registry = (root / 'main/java/com/corrosion/registry/ModRegistry.java').read_text(encoding='utf-8')
+          assert water_registry.count('.noLootTable().liquid().replaceable());') == 2, 'both contaminated-water block variants must be replaceable'
           print('Specification coverage checks passed:', ', '.join(checks), '+ Crusted Armadillo texture')
           PY
       - name: Build and test
