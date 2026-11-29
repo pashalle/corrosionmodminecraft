@@ -166,7 +166,7 @@ jobs:
           rusted_registry_src = (root / 'main/java/com/corrosion/registry/ModRegistry.java').read_text(encoding='utf-8')
           corrosion_entity_src = (root / 'main/java/com/corrosion/corrosion/Corrosion.java').read_text(encoding='utf-8')
           mod_entry_src = (root / 'main/java/com/corrosion/CorrosionMod.java').read_text(encoding='utf-8')
-          assert 'source instanceof net.minecraft.world.level.block.EntityBlock' in rusted_registry_src, 'EntityBlock sources are not mapped to their rusted entity wrapper'
+          assert 'source instanceof net.minecraft.world.level.block.EntityBlock' in rusted_block_src and 'new RustedEntityBlock' in rusted_block_src, 'EntityBlock sources are not mapped to their rusted entity wrapper'
           assert 'sourceEntityBlock.newBlockEntity' in rusted_entity_src and 'sourceEntityBlock.getTicker' in rusted_entity_src, 'source block-entity factory/ticker is not delegated'
           assert 'registerRustedBlockEntityTypes' in rusted_registry_src and 'neoforge$setValidBlocks' in rusted_registry_src, 'rusted source BlockEntityTypes are not extended'
           assert 'BlockEntityTypeAddBlocksEvent' in mod_entry_src, 'block-entity valid-block registration event is not connected'
