@@ -75,11 +75,24 @@ jobs:
         shell: bash
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: python "$GITHUB_WORKSPACE/.github/overrides/audit_fixes.py"
+      - name: Import complete Rusted Modern 1.2.2 payload
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          RUSTED_JAR="$RUNNER_TEMP/rusted-1.2.2.jar"
+          curl --fail --location --retry 4 --retry-delay 3 \
+            "https://www.cursemaven.com/curse/maven/rusted-modern-1659007/8686420/rusted-modern-1659007-8686420.jar" \
+            --output "$RUSTED_JAR"
+          echo "20654c3016851740f211a53169d058f3ba8ef1db0a3ea1cfb5d2952e606b8e5c  $RUSTED_JAR" | sha256sum --check -
+          cd "$PROJECT_DIR"
+          RUSTED_JAR="$RUSTED_JAR" python "$GITHUB_WORKSPACE/.github/overrides/port_rusted_binary.py"
       - name: Validate specification coverage
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: |
           python - <<'PY'
-          import json, struct
+          import json, struct, tomllib
           from pathlib import Path
           root = Path('.')
           checks = {
@@ -177,11 +190,154 @@ jobs:
           assert 'container.getItem(slot).copy()' in corrosion_entity_src and 'container.setItem(slot' in corrosion_entity_src, 'container inventory copy/restore missing'
           assert 'Never destroy a modded inventory' in corrosion_entity_src, 'block-entity migration fallback missing'
           assert 'instanceof net.minecraft.world.level.block.EntityBlock' not in rusted_registry_src.split('for (RustedEntry entry',1)[1].split('// Discover blocks',1)[0].replace('source instanceof net.minecraft.world.level.block.EntityBlock',''), 'static BE blocks are still excluded'
+          # Verify that the complete upstream binary/resource payload was imported unchanged.
+          rusted_manifest = json.loads(Path('main/resources/META-INF/rusted-resource-manifest.json').read_text(encoding='utf-8'))
+          assert rusted_manifest['source_file_count'] == 326
+          assert rusted_manifest['imported_file_count'] == 324
+          rusted_files = [entry['source'] for entry in rusted_manifest['files']]
+          assert len(rusted_files) == len(set(rusted_files)) == 324
+          counts = {
+              'classes': sum(p.startswith('dev/ripiters/rusted/') and p.endswith('.class') for p in rusted_files),
+              'assets': sum(p.startswith('assets/rusted/') for p in rusted_files),
+              'rusted_data': sum(p.startswith('data/rusted/') and p.endswith('.json') for p in rusted_files),
+              'create_data': sum(p.startswith('data/create/') and p.endswith('.json') for p in rusted_files),
+              'minecraft_data': sum(p.startswith('data/minecraft/') and p.endswith('.json') for p in rusted_files),
+              'sable_data': sum(p.startswith('data/sable/') and p.endswith('.json') for p in rusted_files),
+              'create_compat_pack': sum(p.startswith('packs/create_compat/') for p in rusted_files),
+              'jarjar': sum(p.startswith('META-INF/jarjar/') for p in rusted_files),
+          }
+          assert counts == {'classes': 26, 'assets': 126, 'rusted_data': 90, 'create_data': 47, 'minecraft_data': 3, 'sable_data': 4, 'create_compat_pack': 24, 'jarjar': 2}, counts
+          for entry in rusted_manifest['files']:
+              assert Path('main/resources', entry['destination']).is_file(), f"Rusted payload missing: {entry['destination']}"
+          for rel in (
+              'main/resources/rusted.mixins.json',
+              'main/resources/icon.png',
+              'main/resources/META-INF/jarjar/metadata.json',
+              'main/resources/META-INF/jarjar/mixinextras-neoforge-0.5.4.jar',
+              'main/resources/META-INF/licenses/Rusted-MIT.txt',
+              'main/resources/META-INF/licenses/Rusted-Iron-Textures-MIT.txt',
+              'main/resources/META-INF/licenses/Rusted-Credits.md',
+              'main/resources/assets/rusted/blockstates/rusted_iron_block.json',
+              'main/resources/assets/rusted/models/block/cut_iron_stairs.json',
+              'main/resources/assets/rusted/models/item/rust_powder.json',
+              'main/resources/assets/rusted/textures/block/rusted_iron_block.png',
+              'main/resources/assets/rusted/lang/hi_in.json',
+              'main/resources/assets/rusted/particles/rust_scrape.json',
+              'main/resources/data/rusted/recipe/cut_iron_block.json',
+              'main/resources/data/create/recipe/milling/rust_powder.json',
+              'main/resources/data/sable/tags/block/half_volume.json',
+              'main/resources/packs/create_compat/pack.mcmeta',
+          ):
+              assert Path(rel).is_file(), rel
+          rusted_mixins = json.loads(Path('main/resources/rusted.mixins.json').read_text(encoding='utf-8'))
+          assert rusted_mixins['package'] == 'dev.ripiters.rusted.mixin'
+          assert rusted_mixins['mixins'] == ['BlockStateBaseMixin']
+          descriptor = tomllib.loads(Path('main/resources/META-INF/neoforge.mods.toml').read_text(encoding='utf-8'))
+          mod_ids = {entry.get('modId') for entry in descriptor.get('mods', [])}
+          assert mod_ids == {'corrosion', 'rusted'}, mod_ids
+          assert any(entry.get('config') == 'rusted.mixins.json' for entry in descriptor.get('mixins', []))
+          rusted_mod = next(entry for entry in descriptor['mods'] if entry['modId'] == 'rusted')
+          assert rusted_mod['version'] == '1.2.2+mc1.21.1-neoforge'
+          rusted_deps = descriptor['dependencies']['rusted']
+          assert {'minecraft', 'neoforge', 'create', 'sodium'} <= {entry['modId'] for entry in rusted_deps}
+          pickaxe = json.loads(Path('main/resources/data/minecraft/tags/block/mineable/pickaxe.json').read_text(encoding='utf-8'))
+          assert 'corrosion:corroded_metal' in pickaxe['values'] and 'rusted:cut_iron_slab' in pickaxe['values']
+          assert len(pickaxe['values']) == 32, len(pickaxe['values'])
+          print('Rusted 1.2.2 complete payload coverage passed:', counts)
           print('Specification coverage checks passed:', ', '.join(checks), '+ Crusted Armadillo texture')
           PY
       - name: Build and test
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: gradle --no-daemon clean test build
+      - name: Verify complete Rusted Modern 1.2.2 payload in output JAR
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: |
+          python - <<'PY'
+          import json, tomllib, zipfile
+          from pathlib import Path
+
+          candidates = sorted(Path("build/libs").glob("*.jar"))
+          assert len(candidates) == 1, f"Expected one built JAR, found {candidates}"
+          jar = candidates[0]
+          with zipfile.ZipFile(jar) as archive:
+              names_list = [entry.filename for entry in archive.infolist()]
+              names = set(names_list)
+              assert len(names_list) == len(names), "Duplicate paths found in final JAR"
+              assert archive.testzip() is None, "Corrupt ZIP entry in final JAR"
+
+              imported = json.loads(archive.read("META-INF/rusted-resource-manifest.json"))
+              source_paths = {entry["destination"] for entry in imported["files"]}
+              counts = {
+                  "classes": sum(p.startswith("dev/ripiters/rusted/") and p.endswith(".class") for p in source_paths),
+                  "assets": sum(p.startswith("assets/rusted/") and not p.endswith("/") for p in source_paths),
+                  "rusted_data": sum(p.startswith("data/rusted/") and p.endswith(".json") for p in source_paths),
+                  "create_data": sum(p.startswith("data/create/") and p.endswith(".json") for p in source_paths),
+                  "minecraft_data": sum(p.startswith("data/minecraft/") and p.endswith(".json") for p in source_paths),
+                  "sable_data": sum(p.startswith("data/sable/") and p.endswith(".json") for p in source_paths),
+                  "create_compat_pack": sum(p.startswith("packs/create_compat/") and not p.endswith("/") for p in source_paths),
+                  "jarjar": sum(p.startswith("META-INF/jarjar/") and not p.endswith("/") for p in source_paths),
+              }
+              expected_counts = {
+                  "classes": 26, "assets": 126, "rusted_data": 90,
+                  "create_data": 47, "minecraft_data": 3, "sable_data": 4,
+                  "create_compat_pack": 24, "jarjar": 2,
+              }
+              assert counts == expected_counts, f"Rusted payload inventory mismatch: {counts}"
+
+              required = (
+                  "icon.png",
+                  "rusted.mixins.json",
+                  "META-INF/jarjar/metadata.json",
+                  "META-INF/jarjar/mixinextras-neoforge-0.5.4.jar",
+                  "META-INF/licenses/Rusted-MIT.txt",
+                  "META-INF/licenses/Rusted-Iron-Textures-MIT.txt",
+                  "META-INF/licenses/Rusted-Credits.md",
+                  "META-INF/rusted-resource-manifest.json",
+                  "dev/ripiters/rusted/Rusted.class",
+                  "dev/ripiters/rusted/common/RustedBlocks.class",
+                  "dev/ripiters/rusted/common/event/RustedEvents.class",
+                  "dev/ripiters/rusted/integration/create/CreateCompat.class",
+                  "dev/ripiters/rusted/integration/emi/RustedEmiPlugin.class",
+                  "dev/ripiters/rusted/mixin/BlockStateBaseMixin.class",
+                  "assets/rusted/blockstates/rusted_iron_block.json",
+                  "assets/rusted/models/block/cut_iron_stairs.json",
+                  "assets/rusted/textures/block/rusted_iron_block.png",
+                  "assets/rusted/lang/hi_in.json",
+                  "assets/rusted/particles/rust_scrape.json",
+                  "data/rusted/recipe/cut_iron_block.json",
+                  "data/create/recipe/milling/rust_powder.json",
+                  "data/sable/tags/block/half_volume.json",
+                  "packs/create_compat/pack.mcmeta",
+                  "packs/create_compat/data/rusted/recipe/waxed_industrial_iron_window.json",
+              )
+              missing = [p for p in required if p not in names]
+              assert not missing, f"Missing Rusted payload items: {missing}"
+
+              descriptor = tomllib.loads(archive.read("META-INF/neoforge.mods.toml").decode("utf-8"))
+              mod_ids = {entry.get("modId") for entry in descriptor.get("mods", [])}
+              assert mod_ids == {"corrosion", "rusted"}, f"Wrong mod IDs: {mod_ids}"
+              mixins = {entry.get("config") for entry in descriptor.get("mixins", [])}
+              assert "rusted.mixins.json" in mixins, "Rusted mixin config not registered"
+              rusted_mod = next(entry for entry in descriptor["mods"] if entry["modId"] == "rusted")
+              assert rusted_mod["version"] == "1.2.2+mc1.21.1-neoforge"
+              deps = descriptor.get("dependencies", {}).get("rusted", [])
+              dependency_ids = {entry["modId"] for entry in deps}
+              assert {"minecraft", "neoforge", "create", "sodium"} <= dependency_ids, dependency_ids
+
+              assert imported["source_sha256"] == "20654c3016851740f211a53169d058f3ba8ef1db0a3ea1cfb5d2952e606b8e5c"
+              assert imported["source_file_count"] == 326
+              assert imported["imported_file_count"] == 324
+              for entry in imported["files"]:
+                  assert entry["destination"] in names, f"Manifest entry missing from JAR: {entry['destination']}"
+
+              pickaxe = json.loads(archive.read("data/minecraft/tags/block/mineable/pickaxe.json"))
+              values = pickaxe["values"]
+              assert "corrosion:corroded_metal" in values
+              assert "rusted:cut_iron_slab" in values
+              assert len(values) == 32, f"Shared pickaxe tag was not merged: {len(values)}"
+
+          print("Full Rusted 1.2.2 payload verified in", jar.name, counts)
+          PY
       - name: Upload build outputs and source snapshot
         if: always()
         uses: actions/upload-artifact@v4
