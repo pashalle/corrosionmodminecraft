@@ -39,6 +39,30 @@ jobs:
           PROJECT_DIR="$(dirname "$BUILD_FILE")"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
           echo "Project directory: $PROJECT_DIR"
+      - name: Apply flaky-rust fixes
+        shell: bash
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          cp "$GITHUB_WORKSPACE/.github/overrides/java/com/corrosion/block/FlakyRustBlock.java" main/java/com/corrosion/block/FlakyRustBlock.java
+          cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/blockstates/flaky_rust.json" main/resources/assets/corrosion/blockstates/flaky_rust.json
+          cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/textures/block/flaky_rust.png" main/resources/assets/corrosion/textures/block/flaky_rust.png
+      - name: Validate flaky-rust assets
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: |
+          python - <<'PY'
+          import json, struct
+          from pathlib import Path
+          state = json.loads(Path('main/resources/assets/corrosion/blockstates/flaky_rust.json').read_text())
+          parts = state['multipart']
+          assert len(parts) == 6, f'expected six face models, got {len(parts)}'
+          assert all(p['apply']['model'] == 'corrosion:block/flaky_rust' for p in parts)
+          texture = Path('main/resources/assets/corrosion/textures/block/flaky_rust.png').read_bytes()
+          assert texture[:8] == b'\x89PNG\r\n\x1a\n'
+          width, height, depth, color_type = struct.unpack('>IIBB', texture[16:26])
+          assert (width, height, depth, color_type) == (16, 16, 8, 6), (width, height, depth, color_type)
+          print('Flaky-rust checks passed: six custom face models; 16x16 RGBA lichen-mask texture.')
+          PY
       - name: Build and test
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: gradle --no-daemon clean test build
