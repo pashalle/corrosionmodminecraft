@@ -83,7 +83,10 @@ jobs:
           set -euo pipefail
           mkdir -p "$PROJECT_DIR/main/java/dev/ripiters"
           cp -R .github/overrides/java/dev/ripiters/rusted "$PROJECT_DIR/main/java/dev/ripiters/"
-          base64 --decode .github/overrides/port_rusted_everything.py.gz.b64 | gzip --decompress > "$RUNNER_TEMP/port_rusted_everything.py"
+          base64 --decode .github/overrides/port_rusted_everything.py.gz.b64 > "$RUNNER_TEMP/port_rusted_everything.py.gz"
+          gzip --test "$RUNNER_TEMP/port_rusted_everything.py.gz"
+          gzip --decompress "$RUNNER_TEMP/port_rusted_everything.py.gz"
+          echo "a8f259378bf2a65763b7f30d77f6a04f47841dd20e2aa5e182037782949de051  $RUNNER_TEMP/port_rusted_everything.py" | sha256sum --check -
           curl --fail --location --retry 4 --retry-delay 3 \
             "https://www.cursemaven.com/curse/maven/rusted-modern-1659007/8686420/rusted-modern-1659007-8686420.jar" \
             --output "$RUNNER_TEMP/rusted-1.2.2.jar"
