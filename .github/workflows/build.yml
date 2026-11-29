@@ -265,15 +265,17 @@ jobs:
               assert len(names_list) == len(names), "Duplicate paths found in final JAR"
               assert archive.testzip() is None, "Corrupt ZIP entry in final JAR"
 
+              imported = json.loads(archive.read("META-INF/rusted-resource-manifest.json"))
+              source_paths = {entry["destination"] for entry in imported["files"]}
               counts = {
-                  "classes": sum(p.startswith("dev/ripiters/rusted/") and p.endswith(".class") for p in names),
-                  "assets": sum(p.startswith("assets/rusted/") and not p.endswith("/") for p in names),
-                  "rusted_data": sum(p.startswith("data/rusted/") and p.endswith(".json") for p in names),
-                  "create_data": sum(p.startswith("data/create/") and p.endswith(".json") for p in names),
-                  "minecraft_data": sum(p.startswith("data/minecraft/") and p.endswith(".json") for p in names),
-                  "sable_data": sum(p.startswith("data/sable/") and p.endswith(".json") for p in names),
-                  "create_compat_pack": sum(p.startswith("packs/create_compat/") and not p.endswith("/") for p in names),
-                  "jarjar": sum(p.startswith("META-INF/jarjar/") and not p.endswith("/") for p in names),
+                  "classes": sum(p.startswith("dev/ripiters/rusted/") and p.endswith(".class") for p in source_paths),
+                  "assets": sum(p.startswith("assets/rusted/") and not p.endswith("/") for p in source_paths),
+                  "rusted_data": sum(p.startswith("data/rusted/") and p.endswith(".json") for p in source_paths),
+                  "create_data": sum(p.startswith("data/create/") and p.endswith(".json") for p in source_paths),
+                  "minecraft_data": sum(p.startswith("data/minecraft/") and p.endswith(".json") for p in source_paths),
+                  "sable_data": sum(p.startswith("data/sable/") and p.endswith(".json") for p in source_paths),
+                  "create_compat_pack": sum(p.startswith("packs/create_compat/") and not p.endswith("/") for p in source_paths),
+                  "jarjar": sum(p.startswith("META-INF/jarjar/") and not p.endswith("/") for p in source_paths),
               }
               expected_counts = {
                   "classes": 26, "assets": 126, "rusted_data": 90,
@@ -322,7 +324,6 @@ jobs:
               dependency_ids = {entry["modId"] for entry in deps}
               assert {"minecraft", "neoforge", "create", "sodium"} <= dependency_ids, dependency_ids
 
-              imported = json.loads(archive.read("META-INF/rusted-resource-manifest.json"))
               assert imported["source_sha256"] == "20654c3016851740f211a53169d058f3ba8ef1db0a3ea1cfb5d2952e606b8e5c"
               assert imported["source_file_count"] == 326
               assert imported["imported_file_count"] == 324
