@@ -19,20 +19,37 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.6'
-      - name: Check source bundle exists
-        run: test -f corrosion-source.tar.xz
-      - name: Extract source
-        run: tar -xJf corrosion-source.tar.xz
+      - name: Verify and extract uploaded sources
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE='.github/workflows/corrosion-source.tar.xz'
+          test -f "$ARCHIVE"
+          mkdir -p extracted
+          tar -tJf "$ARCHIVE" > /tmp/corrosion-archive-files.txt
+          echo 'Archive entries (first 40):'
+          head -40 /tmp/corrosion-archive-files.txt
+          tar -xJf "$ARCHIVE" -C extracted
+          BUILD_FILE="$(find extracted -type f -name build.gradle -print -quit)"
+          if [ -z "$BUILD_FILE" ]; then
+            BUILD_FILE="$(find extracted -type f -name build.gradle.kts -print -quit)"
+          fi
+          test -n "$BUILD_FILE"
+          PROJECT_DIR="$(dirname "$BUILD_FILE")"
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Project directory: $PROJECT_DIR"
       - name: Build and test
-        working-directory: project
+        working-directory: ${{ steps.source.outputs.project_dir }}
         run: gradle --no-daemon clean test build
-      - name: Upload mod JAR and reports
+      - name: Upload build outputs and source snapshot
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: corrosion-build-${{ github.run_number }}
           path: |
-            project/build/libs/*.jar
-            project/build/reports/tests/
-            project/build/test-results/
+            extracted/
+            **/build/libs/*.jar
+            **/build/reports/tests/
+            **/build/test-results/
           if-no-files-found: warn
