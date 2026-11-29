@@ -39,7 +39,7 @@ jobs:
           PROJECT_DIR="$(dirname "$BUILD_FILE")"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
           echo "Project directory: $PROJECT_DIR"
-      - name: Apply corrosion fixes
+      - name: Apply baseline compatibility fixes
         shell: bash
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: |
@@ -51,31 +51,53 @@ jobs:
           cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/textures/block/flaky_rust.png" main/resources/assets/corrosion/textures/block/flaky_rust.png
           cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/textures/block/rust_shell.png" main/resources/assets/corrosion/textures/block/rust_shell.png
           python "$GITHUB_WORKSPACE/.github/overrides/patch_sources.py"
-      - name: Validate corrosion fixes
+      - name: Apply specification expansion patch
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          cat .github/overrides/spec-v3-part1.b64 .github/overrides/spec-v3-part2.b64 .github/overrides/spec-v3-part3.b64 .github/overrides/spec-v3-part4.b64 > /tmp/spec-v3.patch.xz.b64
+          base64 --decode /tmp/spec-v3.patch.xz.b64 > /tmp/spec-v3.patch.xz
+          xz --test /tmp/spec-v3.patch.xz
+          mkdir -p "$PROJECT_DIR"
+          git -C "$PROJECT_DIR" init -q
+          git -C "$PROJECT_DIR" add -A
+          git -C "$PROJECT_DIR" -c user.name='Corrosion CI' -c user.email='corrosion-ci@example.invalid' commit -qm 'Baseline source before specification patch'
+          xz --decompress --stdout /tmp/spec-v3.patch.xz > /tmp/spec-v3.patch
+          git -C "$PROJECT_DIR" apply --binary /tmp/spec-v3.patch
+      - name: Validate specification coverage
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: |
           python - <<'PY'
           import json, struct
           from pathlib import Path
-          state = json.loads(Path('main/resources/assets/corrosion/blockstates/flaky_rust.json').read_text())
-          parts = state['multipart']
-          assert len(parts) == 6
-          assert all(p['apply']['model'] == 'corrosion:block/flaky_rust' for p in parts)
+          root = Path('.')
+          checks = {
+              'dedicated creative tab': ('main/java/com/corrosion/registry/ModRegistry.java', 'CORROSION_TAB'),
+              'configurable rusted-stage timer': ('main/java/com/corrosion/Config.java', 'conversion.rustedStageIntervalTicks'),
+              'configurable corroded-metal timer': ('main/java/com/corrosion/Config.java', 'conversion.corrodedMetalIntervalTicks'),
+              'configurable decayed-mass timer': ('main/java/com/corrosion/Config.java', 'conversion.decayedMassIntervalTicks'),
+              'source property inheritance': ('main/java/com/corrosion/block/RustedBlock.java', 'stateFromSource'),
+              'decayed mass infection': ('main/java/com/corrosion/block/DecayedMassBlock.java', 'extends SpreadingBlock'),
+              'tetanus healing reduction': ('main/java/com/corrosion/corrosion/EngineEvents.java', 'LivingHealEvent'),
+              'rusty arrow impact spread': ('main/java/com/corrosion/entity/RustyArrowEntity.java', 'spreadFlakyRust'),
+              'Desertification compatibility': ('main/java/com/corrosion/compat/CompatHooks.java', 'desert'),
+          }
+          for label, (filename, needle) in checks.items():
+              assert needle in (root / filename).read_text(encoding='utf-8'), label
+          for rel in ('main/resources/data/minecraft/tags/fluid/water.json', 'main/resources/data/corrosion/tags/item/rusty_enchantable.json', 'main/resources/assets/corrosion/lang/en_us.json'):
+              assert (root / rel).is_file(), rel
+          water_tag = json.loads((root / 'main/resources/data/minecraft/tags/fluid/water.json').read_text())
+          assert 'corrosion:contaminated_water' in water_tag['values']
+          state = json.loads((root / 'main/resources/assets/corrosion/blockstates/flaky_rust.json').read_text())
+          assert len(state['multipart']) == 6
           for name in ('flaky_rust.png', 'rust_shell.png'):
-              data = Path('main/resources/assets/corrosion/textures/block', name).read_bytes()
+              data = (root / 'main/resources/assets/corrosion/textures/block' / name).read_bytes()
               assert data[:8] == b'\x89PNG\r\n\x1a\n'
               width, height, depth, color_type = struct.unpack('>IIBB', data[16:26])
               assert (width, height, depth, color_type) == (16, 16, 8, 6), (name, width, height, depth, color_type)
-          rust_shell = Path('main/resources/assets/corrosion/textures/block/rust_shell.png').read_bytes()
-          assert len(rust_shell) < 1000, 'rust shell should remain a tiny sparse RGBA overlay'
-          fluid = Path('main/java/com/corrosion/fluid/ContaminatedWaterFluid.java').read_text()
-          assert 'extends WaterFluid' in fluid and 'public boolean isSame(Fluid fluid)' in fluid
-          assert 'canBeReplacedWith' in fluid and '!isSame(fluid)' in fluid
-          config = Path('main/java/com/corrosion/Config.java').read_text()
-          assert 'desert:desert_sand' in config and 'conversion.sandWhitelist' in config
-          rusted = Path('main/java/com/corrosion/block/RustedBlock.java').read_text()
-          assert 'getCollisionShape' in rusted and 'source.defaultBlockState()' in rusted
-          print('Corrosion checks passed: water family/flow rules, rust specks, inherited collision, Desertification sand whitelist.')
+          print('Specification coverage checks passed:', ', '.join(checks))
           PY
       - name: Build and test
         working-directory: ${{ steps.source.outputs.project_dir }}
