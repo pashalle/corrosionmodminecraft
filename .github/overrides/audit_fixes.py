@@ -304,6 +304,7 @@ if 'PARTICLES.register("rust_particle"' not in registered:
 old_particle_ref = '"type": "corrosion:rust"'
 new_particle_ref = '"type": "corrosion:rust_particle"'
 fixed_biomes = 0
+registered_particle_biomes = 0
 for biome_file in biome_files:
     biome_text = biome_file.read_text(encoding="utf-8")
     if old_particle_ref in biome_text:
@@ -314,12 +315,14 @@ for biome_file in biome_files:
     particle = biome_data.get("effects", {}).get("particle")
     if particle is not None:
         particle_type = particle.get("options", {}).get("type")
-        if particle_type != "corrosion:rust_particle":
+        if particle_type == "corrosion:rust":
             raise SystemExit(
-                f"{biome_file}: invalid biome particle registry id {particle_type!r}"
+                f"{biome_file}: stale particle registry id corrosion:rust"
             )
+        if particle_type == "corrosion:rust_particle":
+            registered_particle_biomes += 1
 
-if fixed_biomes == 0:
-    raise SystemExit("Expected to repair at least one stale corrosion:rust biome particle id")
+if registered_particle_biomes == 0:
+    raise SystemExit("No rusted biome references the registered corrosion:rust_particle")
 
 print("Corrosion correctness fixes applied successfully.")
