@@ -50,6 +50,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/blockstates/flaky_rust.json" main/resources/assets/corrosion/blockstates/flaky_rust.json
           cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/textures/block/flaky_rust.png" main/resources/assets/corrosion/textures/block/flaky_rust.png
           cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/textures/block/rust_shell.png" main/resources/assets/corrosion/textures/block/rust_shell.png
+          mkdir -p main/resources/assets/corrosion/textures/entity
+          cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/textures/entity/crusted_armadillo.png" main/resources/assets/corrosion/textures/entity/crusted_armadillo.png
           python "$GITHUB_WORKSPACE/.github/overrides/patch_sources.py"
       - name: Apply verified specification patch
         shell: bash
@@ -98,7 +100,11 @@ jobs:
               assert data[:8] == b'\x89PNG\r\n\x1a\n'
               width, height, depth, color_type = struct.unpack('>IIBB', data[16:26])
               assert (width, height, depth, color_type) == (16, 16, 8, 6), (name, width, height, depth, color_type)
-          print('Specification coverage checks passed:', ', '.join(checks))
+          armadillo = Path('main/resources/assets/corrosion/textures/entity/crusted_armadillo.png').read_bytes()
+          assert armadillo[:8] == b'\x89PNG\r\n\x1a\n'
+          aw, ah, ad, ac = struct.unpack('>IIBB', armadillo[16:26])
+          assert (aw, ah, ad, ac) == (64, 32, 8, 6), (aw, ah, ad, ac)
+          print('Specification coverage checks passed:', ', '.join(checks), '+ Crusted Armadillo texture')
           PY
       - name: Build and test
         working-directory: ${{ steps.source.outputs.project_dir }}
