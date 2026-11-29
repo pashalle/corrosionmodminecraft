@@ -92,7 +92,7 @@ jobs:
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: |
           python - <<'PY'
-          import json, struct
+          import json, struct, tomllib
           from pathlib import Path
           root = Path('.')
           checks = {
@@ -190,60 +190,60 @@ jobs:
           assert 'container.getItem(slot).copy()' in corrosion_entity_src and 'container.setItem(slot' in corrosion_entity_src, 'container inventory copy/restore missing'
           assert 'Never destroy a modded inventory' in corrosion_entity_src, 'block-entity migration fallback missing'
           assert 'instanceof net.minecraft.world.level.block.EntityBlock' not in rusted_registry_src.split('for (RustedEntry entry',1)[1].split('// Discover blocks',1)[0].replace('source instanceof net.minecraft.world.level.block.EntityBlock',''), 'static BE blocks are still excluded'
-          # Full 1.2.2 payload coverage: preserve every non-class asset/data entry,
-          # all upstream Java behavior, the source mixin, and bundled JarJar dependency.
+          # Verify that the complete upstream binary/resource payload was imported unchanged.
           rusted_manifest = json.loads(Path('main/resources/META-INF/rusted-resource-manifest.json').read_text(encoding='utf-8'))
-          assert len(rusted_manifest) == 297, f'expected every resource + JarJar entry from Rusted 1.2.2, got {len(rusted_manifest)}'
-          rusted_sources = {entry['source'] for entry in rusted_manifest}
-          assert 'META-INF/jarjar/metadata.json' in rusted_sources
-          assert 'META-INF/jarjar/mixinextras-neoforge-0.5.4.jar' in rusted_sources
+          assert rusted_manifest['source_file_count'] == 326
+          assert rusted_manifest['imported_file_count'] == 324
+          rusted_files = [entry['source'] for entry in rusted_manifest['files']]
+          assert len(rusted_files) == len(set(rusted_files)) == 324
+          counts = {
+              'classes': sum(p.startswith('dev/ripiters/rusted/') and p.endswith('.class') for p in rusted_files),
+              'assets': sum(p.startswith('assets/rusted/') for p in rusted_files),
+              'rusted_data': sum(p.startswith('data/rusted/') and p.endswith('.json') for p in rusted_files),
+              'create_data': sum(p.startswith('data/create/') and p.endswith('.json') for p in rusted_files),
+              'minecraft_data': sum(p.startswith('data/minecraft/') and p.endswith('.json') for p in rusted_files),
+              'sable_data': sum(p.startswith('data/sable/') and p.endswith('.json') for p in rusted_files),
+              'create_compat_pack': sum(p.startswith('packs/create_compat/') for p in rusted_files),
+              'jarjar': sum(p.startswith('META-INF/jarjar/') for p in rusted_files),
+          }
+          assert counts == {'classes': 26, 'assets': 126, 'rusted_data': 90, 'create_data': 47, 'minecraft_data': 3, 'sable_data': 4, 'create_compat_pack': 24, 'jarjar': 2}, counts
+          for entry in rusted_manifest['files']:
+              assert Path('main/resources', entry['destination']).is_file(), f"Rusted payload missing: {entry['destination']}"
           for rel in (
+              'main/resources/rusted.mixins.json',
+              'main/resources/icon.png',
               'main/resources/META-INF/jarjar/metadata.json',
               'main/resources/META-INF/jarjar/mixinextras-neoforge-0.5.4.jar',
               'main/resources/META-INF/licenses/Rusted-MIT.txt',
               'main/resources/META-INF/licenses/Rusted-Iron-Textures-MIT.txt',
-              'main/resources/META-INF/CREDITS-RUSTED.txt',
-              'main/resources/META-INF/CORROSION-RUSTED-NOTICE.txt',
-              'main/resources/corrosion.mixins.json',
-              'main/resources/assets/corrosion/blockstates/cut_iron_stairs.json',
-              'main/resources/assets/corrosion/models/item/rust_powder.json',
-              'main/resources/assets/corrosion/textures/item/rust_powder.png',
-              'main/resources/data/corrosion/loot_table/blocks/rusted_iron_block.json',
-              'main/resources/data/corrosion/recipe/cut_iron_slab.json',
+              'main/resources/META-INF/licenses/Rusted-Credits.md',
+              'main/resources/assets/rusted/blockstates/rusted_iron_block.json',
+              'main/resources/assets/rusted/models/block/cut_iron_stairs.json',
+              'main/resources/assets/rusted/models/item/rust_powder.json',
+              'main/resources/assets/rusted/textures/block/rusted_iron_block.png',
+              'main/resources/assets/rusted/lang/hi_in.json',
+              'main/resources/assets/rusted/particles/rust_scrape.json',
+              'main/resources/data/rusted/recipe/cut_iron_block.json',
               'main/resources/data/create/recipe/milling/rust_powder.json',
+              'main/resources/data/sable/tags/block/half_volume.json',
               'main/resources/packs/create_compat/pack.mcmeta',
-              'main/resources/packs/create_compat/data/corrosion/recipe/waxed_industrial_iron_window.json',
           ):
-              assert Path(rel).is_file(), f'Rusted 1.2.2 port missing: {rel}'
-          upstream_mixins = json.loads(Path('main/resources/corrosion.mixins.json').read_text(encoding='utf-8'))
-          assert upstream_mixins['package'] == 'dev.ripiters.rusted.mixin'
-          assert 'BlockStateBaseMixin' in upstream_mixins['mixins']
-          assert upstream_mixins.get('overwrites', {}).get('requireAnnotations') is True
-          ported_java = (
-              'Rusted.java', 'RustedClient.java', 'client/ClientModEvents.java',
-              'client/ParticleClientHelper.java', 'common/RustHelper.java',
-              'common/RustedBlocks.java', 'common/RustedCreativeTabs.java',
-              'common/RustedItems.java', 'common/RustedParticles.java',
-              'common/block/RustableBlock.java', 'common/block/RustableSlabBlock.java',
-              'common/block/RustableStairBlock.java', 'common/event/RustedEvents.java',
-              'common/network/RustedNetwork.java',
-              'common/network/packets/RustScrapePayload.java',
-              'common/network/packets/WaxOffPayload.java',
-              'common/network/packets/WaxOnPayload.java',
-              'common/recipe/RecipeRemovalHandler.java', 'config/Config.java',
-              'data/ModPackFinders.java', 'integration/create/CreateCompat.java',
-              'integration/create/CreateCompatClient.java',
-              'integration/emi/RustedEmiPlugin.java', 'mixin/BlockStateBaseMixin.java',
-          )
-          for rel in ported_java:
-              assert Path('main/java/dev/ripiters/rusted', rel).is_file(), f'Rusted Java component missing: {rel}'
-          assert 'new RustableSlabBlock' in (root / 'main/java/com/corrosion/iron/IronWeathering.java').read_text(encoding='utf-8')
-          assert 'new RustableStairBlock' in (root / 'main/java/com/corrosion/iron/IronWeathering.java').read_text(encoding='utf-8')
-          assert 'registerRusted' not in (root / 'main/java/dev/ripiters/rusted/Rusted.java').read_text(encoding='utf-8'), 'Rusted port unexpectedly added a second mod entrypoint'
-          assert 'RustedCreativeTabs.CREATIVE_TABS.register' in (root / 'main/java/com/corrosion/CorrosionMod.java').read_text(encoding='utf-8')
-          assert 'RustedClient' in (root / 'main/java/com/corrosion/CorrosionMod.java').read_text(encoding='utf-8')
-          assert 'RUST_SCRAPE' in (root / 'main/java/com/corrosion/registry/ModRegistry.java').read_text(encoding='utf-8')
-          print('Rusted 1.2.2 full-port coverage passed:', len(rusted_manifest), 'resource/JarJar entries and', len(ported_java), 'Java source components')
+              assert Path(rel).is_file(), rel
+          rusted_mixins = json.loads(Path('main/resources/rusted.mixins.json').read_text(encoding='utf-8'))
+          assert rusted_mixins['package'] == 'dev.ripiters.rusted.mixin'
+          assert rusted_mixins['mixins'] == ['BlockStateBaseMixin']
+          descriptor = tomllib.loads(Path('main/resources/META-INF/neoforge.mods.toml').read_text(encoding='utf-8'))
+          mod_ids = {entry.get('modId') for entry in descriptor.get('mods', [])}
+          assert mod_ids == {'corrosion', 'rusted'}, mod_ids
+          assert any(entry.get('config') == 'rusted.mixins.json' for entry in descriptor.get('mixins', []))
+          rusted_mod = next(entry for entry in descriptor['mods'] if entry['modId'] == 'rusted')
+          assert rusted_mod['version'] == '1.2.2+mc1.21.1-neoforge'
+          rusted_deps = descriptor['dependencies']['rusted']
+          assert {'minecraft', 'neoforge', 'create', 'sodium'} <= {entry['modId'] for entry in rusted_deps}
+          pickaxe = json.loads(Path('main/resources/data/minecraft/tags/block/mineable/pickaxe.json').read_text(encoding='utf-8'))
+          assert 'corrosion:corroded_metal' in pickaxe['values'] and 'rusted:cut_iron_slab' in pickaxe['values']
+          assert len(pickaxe['values']) == 32, len(pickaxe['values'])
+          print('Rusted 1.2.2 complete payload coverage passed:', counts)
           print('Specification coverage checks passed:', ', '.join(checks), '+ Crusted Armadillo texture')
           PY
       - name: Build and test
