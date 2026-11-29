@@ -1,6 +1,9 @@
 package dev.ripiters.rusted;
 
+import net.minecraft.client.Minecraft;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.loading.FMLLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,15 +21,27 @@ public final class Rusted {
     }
 
     public static boolean isModLoaded(String modId) {
-        return ModList.get().isLoaded(modId);
+        ModList modList = ModList.get();
+        if (modList != null) {
+            return modList.isLoaded(modId);
+        }
+        return FMLLoader.getLoadingModList().getModFileById(modId) != null;
     }
 
-    public static final class Mods {
-        public static final String MODID_JEI = "jei";
-        public static final String MODID_REI = "roughlyenoughitems";
-        public static final String MODID_EMI = "emi";
-        public static final String MODID_CREATE = "create";
+    public static boolean isClientThread() {
+        return isClientSide() && Minecraft.getInstance().isSameThread();
+    }
 
+    public static boolean isClientSide() {
+        return FMLEnvironment.dist.isClient();
+    }
+
+    public static final String MODID_JEI = "jei";
+    public static final String MODID_REI = "roughlyenoughitems";
+    public static final String MODID_EMI = "emi";
+    public static final String MODID_CREATE = "create";
+
+    public static class Mods {
         private Mods() {
         }
 
