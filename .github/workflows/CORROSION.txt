@@ -1,0 +1,208 @@
+CORROSION
+
+structural nightmare, environmental hazard, apocalypse, 'infection' mod. slightly to highly invasive; most textbook Minecraft strats don't apply anymore.
+
+to be typed. all in written page, currently typing in.
+corroding rust:
+blocks (all spread the rust unless stated otherwise):
+flaky rust: uses brown-red of lichen texture. is lichen-like block-thing.
+decayed mass: for blocks that arent metals, they turn into this instead of corroded metal.  config should have whitelist for metal, default : iron, gold, copper, netherite. applies to ore and block.
+corroded metal: uses copper texture partially overlaid on metal dynamically for texture. for copper, rust is not applicable, register oxidized copper as rust infector instead. for metal, the rusted[blockname] turns into this.
+sand: sand. rusted[blockname] turns into this if hardness below [limit]. chosen at random if more than one sand is in whitelist.
+rust: block; use copper texture overlaid with partial bedrock texture dynamically for texture. this grows above corroded metal during rain or snow or thunderstorm. flaky rust turns into this in the rain. smelting gives iron block. 
+rusted golem statue: rusted bottom, left, middle, right, top.  iron golem turns into this block when rusted.
+rusted [blockname]: rusted version of [blockname]. keep for all blocks, since the block hardness limit is adjustable. turns into corroded metal or sand. ignore bedrock or creative tab command items like barrier and command blocks. 
+rusty formation : build block. can be used to build things. doesn't spread rust; created by adding lava in a bucket to rust block in a crafting table. no falling. grows downward, and if down is occupied, grows to up, if up is occupied, grows side, if all sides occupied, doesn't do anything. breaks like vines break; once there is no support, breaks all at once.
+rust particle : brown five-pixel-with-four-on-each-side-of-one star shaped particle, found in contaminated water, ambient in airborne rust chunks, and emitted by rust blocks.
+contaminated water : replaces water it touches with contaminated water source block, even if that water wasn't a source block. contaminated water coats everything in flaky rust and inflicts rust on all entities in it. fluids in whitelist can be contaminated, lava excluded by default.
+treated [blockname] : made by crafting block with water bucket, salt, honey bottle, and lava bucket shapelessly, just an unrusting version of the block.
+stainless steel : metal block that doesn't rust. can be used to make base. looks like old skyfactory compressed diamond with animated glow instead of static.
+galvanized layer : placement works similar to flaky rust and glow lichen. prevents blocks nearby the block it is placed on from rusting if they aren't rusted. doesn't rust. doesn't directly protect the block it is on.
+crushed scrap : when decayed mass or corroded metal is at the bottom of a column or tower of fallingblocks or rusted blocks of height atleast 8, the bottom turns into this, then into sand. this is a falling block and spreads rust. 
+hollowed [wood name] : wood becomes hollow wood but stays. hollow wood is a wood variant, usable as wood log for crafting. center of the wood is gone, transparent.
+stubborn life : leaves, when rusted, become 'stubborn life' block, immune to fire, explosions but easily passable through. punching stubborn life gives the leaf block it came from. it is leaf with random pixels removed dynamically.  random chance to convert into treated dirt and get planted with sapling if exposed to sky.
+
+
+items (equipment all has less durability but way more powerful. glass items can break/kill anything but have 10 uses, but crafting them in a crafting table alone ):
+rust removal cream TM : green potion. get from trade with villager, use on rusted to convert back to normal block, or, if it doesnt have a normal, to remove it.
+salt : salt. looks like sugar.
+rusty enchantment book : enchantment book. enchants weapon or tool with rusty.
+glass shard : obtained by breaking glass. 'your hands might need a lawyer at this rate' desc text. five drop per glass block. four to craft glass block, two to make ingot, on crafting table.
+glass ingot : 'how did you even shape this...?' desc text. used to make glass tools. glass tools cannot be enchanted with rusty.
+rust flakes : when punching flaky rust, 80% chance to drop this.
+rust nugget : made from 5 rust flakes. can be used as ammo for the shotgun. found in ancient city chests.
+rust ingot : made from rust nuggets. can be used to make rust equipment, which all have same stats as gold, but add 1 to reach and set harvestability to max. even the sword mines. all rust tools and glass tools can mine anything and qualify as weapon and tool and shears. rust tools randomly inflict rust on self and can cause nearby blocks or entities to rust.
+rusty arrow :
+anvil : Minecraft anvil modified by mod; now can be thrown to deal mace damage and effect, and also stack - ed - ly deal anvil falling on thing damage.
+rusty anvil : same as anvil, but does rust infect for blocks in 5 block radius, and inflicts rust and tetanus on all entities in 5 block radius. has a chance to also inflict lockjaw. if an item that can be enchanted with rusty is repaired, renamed or otherwise input into a rusty anvil, it will get the rusty enchant, and will refund experience.
+
+ol shotgun : load with rmb if rust nugget and gunpowder in inventory; shoot for insane damage and rust in 10-block radius around target entity. deals rust II, tetanus, lockjaw.
+rusted shield : shield, but rusted. 
+glass [tool/weapon] : looks like [tool/weapon], but with glass, i.e, center of material transparent, edge white. has tiny durability, default 10, configurable. can mine anything, add 3 to reach instead of 1 like rust, and they inflict bleed, glasssharded, and microglass, which do the same things as rust, tetanus, and lockjaw respectively but without the rust infection spread. inflicts on thing hit, not on self. tools and weapons made of glass are OP, extremely high stats, and can be repaired by crafting them alone in a crafting grid. armor is crap though, it has same tiny durability, but also inflicts the glass effects on self when being hit by or when hitting anything, and it doesn't even give as much armor as leather.
+glass [armour] : see glass [tool/weapon].
+
+
+mobs:
+rusty dustdevil: flaky rust's texture chained and repeated around the weather thing. throws falling blocks around. unkillable and untargetable but despawns faster than normal mobs. also has tornado, sandstorm, updraft, and rain versions. all with different throwing physics. 
+crusted armadillo : armadillo-thing; rolls into a ball, charges to target, and explodes like creeper, inflicting rust II, tetanus, and lockjaw, and spreading flaky rust in a 5-block radius.
+rusted creeper : normal creeper with rusted armadillo's explosion effects added, and with flaky rust texture overlaid on it's body.
+rusty arrow : inflicts rust on entity and covers a 5 block radius in flaky rust. 
+herobrust : herobrine but rusty; jerky movements, player-like but also not; uncanny valley effect.
+chemist : villager specializing in science, especially chemistry and explosives. sells rust block, salt, rust removal cream TM, shotgun, TNT, gunpowder, sugar, salt, and emeralds for each of the other stuff he sells.
+rustmite : silverfish, but rusty brown. they live in sand and dirt and rusty blocks. same stats as silverfish, but inflict rust at random. on death, rusts a single surface of a block.
+dwarf : long orange beard, dwarfy dwarf. trades in iron; give any ore to get two stacks of iron, and give 2x usual iron tool iron requirement to get any material tool. e.g, give 4 iron to get netherite sword or rust sword or glass sword or wooden sword, at your choice. dwarf replaces corroded metal it walks on with stainless steel, and similarly converts decayed mass into deepslate, rust into gravel, crushed scrap into reinforced deepslate, and rusted blocks into normal variants. they mine ores.
+grinderbear: see bottom.
+
+spread:
+meteor randomly crashes onto high places (configurable y limit) which are made of stone, iron ore, or both. 
+rusted blocks spread rust around themselves, to their adjacent blocks. 'adjacent' includes diagonally adjacent. 
+sand, iron ore, oxidized variants of copper, all count as infectors and tick. 
+when a chunk has more than 3 rows or 3 columns consisting of rusted, air, and unrustable blocks, i.e, maximally rusted rows or columns, it gets airborne rust. airborne rust in a chunk works like this: for % of chunk rusted, randomly infects rustable in chunk, every ten ticks.
+contaminated water, which is water that has come in contact with rust, coats everything in flaky rust. 
+stone, glass, ancient debris, deepslate, sand, and unbreakable blocks do not rust. can be used to build base. except for sand.
+glass deals damage and drops glass shard on break.
+metal block exposed to air rusts at random, metal exposed to rain rusts in a few ticks. metal near water rusts nigh immediately.
+stone drops one of each of : diamond, gold, emerald, iron, coal, long stone (stone stick that has wooden stick's tags), cobblestone, stone, redstone, glowstone. yes, stone drops stone and coal and sand, enough to smelt and make glass.
+deepslate drops 10 of each of what stone drops, with extra as deepslate and netherite ingot and endstone. 
+ancient debris drops half a stack of each of what deepslate drops, and ancient debris, and a full stack of rust nuggets.
+soul sand rusts into sand, but makes all blocks in a 5-block radius rust if rustable.
+
+
+conversion:
+flaky rust converts a block to rusted block.
+rusted block, based on metal or not, becomes corroded metal or not.
+if not metal, if hardness above limit, becomes decayed mass.
+if not metal, if hardness at or below limit, becomes sand.
+decayed mass later becomes sand at random.
+crushed scrap becomes sand.
+corroded metal has physics to be listed in a diff section.
+concrete becomes clay, becomes gravel, becomes sand.
+soul sand becomes sand but converts a five block radius into rusted version before converting.
+sculk becomes bone block or soul sand.
+leaves become stubborn life. 
+lichen become flaky rust.
+obsidian first becomes crying obsidian then becomes rusted crying obsidian, the only rusted block to glow. other glowing blocks have their rusted versions not glow. 
+moss becomes gravel becomes sand.
+end of all things rust is in sand.
+
+
+rusted block mechanics:
+all rust-based blocks reduce brightness around them, kill sculk into boneblock or soulsand, kill lichen into flaky rust, kill moss into gravel, kill grass and mycelium and other such things into dirt.
+
+
+enchant:
+rusty : all harvested blocks are rusted, does not affect non-block harvests. inflicts rust I on hit, tetanus on hitting rusted entity, lockjaw at 50% chance when hitting tetanus entity. can be applied to all tools including rust except glass. also applies to any non-glass tool crafted with rust(block) in a grid, doesn't use up the rust block.
+creamed up : traded from chemist, this enchant makes harvests from rusted blocks drop the original instead of the rusted version.
+
+
+
+potion effect:
+rust : goes upto IV. DOT , damage over time. when entity dies with this, rust the ground, and if iron golem, kills immediately and turns into rusted golem statue. 
+tetanus : reduces regen. when entity dies with this, rust the ground, and if iron golem, kills immediately and turns into rusted golem statue. 
+lockjaw : reduces max HP. when entity dies with this, rust the ground, and if iron golem, kills immediately and turns into rusted golem statue. 
+bleed : same as rust except for rust infect.
+glasssharded : same as tetanus except for rust infect.
+microglass : same as lockjaw except for rust infect.
+
+
+fight:
+lava removes flaky rust, and converts rusted blocks it touches into normal variants unless they are adjacent to rusted block that isnt also touching lava.
+
+
+
+
+
+
+corroded metal, fallingblock, decayed mass mechanics (the main point of the mod, the very essence of the mod):
+(decayed mass has same mechanics as corroded metal)
+
+for fallingblocks in a tower of 1 width, 1 length, and more than 18 height, it falls over.
+for corroded metal, if there is a block of corroded metal directly below, it doesn't convert to rust block, staying corroded metal. the bottom corroded metal has to convert first.
+for corroded metal, if it is horizontal and floating in air, if the horizontal line of blocks is longer than the height from each end to the ground, it falls, or more specifically, the end closest to ground is moved to ground, the adjacent block is kept at 1 block above it, next adjacent one block above that, and so on. at end of this, the diagonal gaps are filled by corroded metal. this is animated and done tick by tick.
+for corroded metal, if placed horizontally adjacent to another corroded metal, if more than one face is covered by corroded metal, then it wont convert to rust. for vertically adjacent, corroded metal above doesn't convert to rust until lower isn't corroded metal anymore.
+for corroded metal, if in a tower of less than 4 width and less than 4 length, or of height more than 8, it can become diagonally displaced by one block to the east, west, north or south, per height. 
+for corroded metal, there is a 10% chance to instead become deepslate, and 10% chance to become ancient debris, instead of rust, when converting to rust.
+wood becomes hollow wood, but stays. 
+leaves become 'stubborn life' block, immune to fire, explosions but easily passable through. punching stubborn life gives the leaf block it came from.
+building blocks that are destroyed by rust leave behind scaffolding. scaffolding is immune to rust. (same corroded metal / sand / decayed mass block, just has tag on it if building block and doesn't if not. tag decides scaffold.)
+
+
+
+if chunk more than 50% rusted, convert to rusted_biomename. does not affect desert.
+
+
+
+
+
+compat:
+for Alex's Caves, the nuclear wasteland fluid also converts things into rust, and the Candy Cavern's rainbow thing can be rusted and displays a brown-speckled rainbow. isn't chocolate.
+for infection mods like Spore, Flesh That Hates, Phayriosis, eYes, and so on, their fluids have contaminated variants, and their biomass blocks can become decayed mass.
+for things like moss overgrowth or vegetation overgrown, please disable this unless you have an OP computer, the insane spread of those things haunts me even now, and the computing of corroded metal might simply be too much when paired with that.
+for desertification, prepare to witness the double-apocalypse that ravages both nature and manmade structures equally. desert sand is, on default, whitelisted as sand.
+all the numbers and all the qualifiers have configs, adjustable numbers, and whitelists. 
+continued later
+
+probably works well with desertification,  and best used with freecam and timelapse.
+
+
+do not add grinder yet
+see grinder.txt
+ og stats were:
+Abilities
+Fire (Basic Attack)
+Stat	Value
+Swap Lock	2s
+Notes	Aims each arm at a different player at the same time
+Minigun (Ability)
+"A long, rattling hail of bullets."
+Stat	Value
+Damage	4 x 26 to 50 Bullet/s
+Duration	4.5s
+Range	160
+Cooldown	20s
+Rockets (Ability)
+"A volley of rockets that blow you off your feet and flatten trees."
+Stat	Value
+Damage	6 x 80 Explosive
+Blast Radius	16
+Range	220
+Cooldown	20s
+Notes	Knocks targets back and flattens trees
+Flamethrower (Ability)
+"A cone of fire that sets you alight."
+Stat	Value
+Damage	24 Heat/s
+Burn Damage	8 Heat/s for 5s
+Duration	4.5s
+Range	75
+Cooldown	20s
+AD
+Shotgun (Ability)
+"Point-blank blasts that knock you back."
+Stat	Value
+Damage	6 x 15 Bullet pellets at 8 each
+Range	90
+Cooldown	20s
+Notes	Knocks targets flat
+Grinder Charge (Ability)
+"Revs its wheel up on the spot, then launches at you."
+Stat	Value
+Damage	80 Melee
+Rev Time	1.8s
+Dash Speed	70
+Range	30 to 140
+Cooldown	15s to 25s
+Notes	Continuously fires its guns while charging
+Wheel Spin (Ability)
+"A spinning shockwave that hurts and hurls everyone around it far away."
+Stat	Value
+Damage	40 Melee
+Radius	30
+Wind Up	0.7s
+Cooldown	9s to 14s
+Notes	Triggers when players get close or automatically; hurls nearby targets far away and smashes fences and doors
+Indomitable (Resistance)
+"Nothing stops this one."
+Stat	Value
+Knockback Taken	100% less
+Stun Taken	100% less
