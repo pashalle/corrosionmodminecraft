@@ -1,12 +1,23 @@
 package dev.ripiters.rusted.config;
 
+import dev.ripiters.rusted.Rusted;
+import dev.ripiters.rusted.common.RustedBlocks;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.common.ModConfigSpec;
+
 import java.util.function.Supplier;
 
 /**
  * Adapter from Rusted's original config API to Corrosion's single common /
- * startup configuration specs.
+ * startup configuration specs. Corrosion remains the sole owner of both specs.
  */
+@EventBusSubscriber(modid = Rusted.MOD_ID)
 public final class Config {
+    public static final ModConfigSpec COMMON_SPEC = com.corrosion.Config.SPEC;
+    public static final ModConfigSpec STARTUP_SPEC = com.corrosion.Config.STARTUP_SPEC;
+
     public static final Value<Boolean> ENABLE_RUSTING =
             new Value<>(com.corrosion.Config::ironWeatheringEnabled);
     public static final Value<Boolean> VANILLA_IRON_RUSTS =
@@ -26,8 +37,16 @@ public final class Config {
     }
 
     public static boolean isCreateCompatEnabled() {
-        return dev.ripiters.rusted.Rusted.Mods.isCreateLoaded()
-                && com.corrosion.Config.createCompatEnabled();
+        return Rusted.Mods.isCreateLoaded() && com.corrosion.Config.createCompatEnabled();
+    }
+
+    /** Rebuild stage maps when common/startup configuration is loaded or reloaded. */
+    @SubscribeEvent
+    public static void onConfigLoad(ModConfigEvent event) {
+        if (event.getConfig().getSpec() == COMMON_SPEC
+                || event.getConfig().getSpec() == STARTUP_SPEC) {
+            RustedBlocks.setupMaps();
+        }
     }
 
     public static final class Value<T> {
