@@ -125,6 +125,21 @@ jobs:
           assert 'minecraft:stripped_oak_wood' in registry_src and 'minecraft:bamboo_block' in registry_src, 'hollowed wood source coverage incomplete'
           assert 'CHESTPLATE, 2' in glass_src and '4.0f, 0.4f' not in glass_src, 'glass armour must remain below leather protection'
           assert 'return 16;' in rust_tier_src, 'rust tool durability should be below gold'
+          biome_dir = root / 'main/resources/data/corrosion/worldgen/biome'
+          biome_files = sorted(biome_dir.glob('rusted_*.json'))
+          assert biome_files, 'no generated rusted biome JSON files found'
+          rust_particle_count = 0
+          for biome_file in biome_files:
+              biome_data = json.loads(biome_file.read_text(encoding='utf-8'))
+              particle = biome_data.get('effects', {}).get('particle')
+              if particle is not None:
+                  particle_type = particle.get('options', {}).get('type')
+                  assert particle_type != 'corrosion:rust', f'{biome_file}: stale particle registry id'
+                  if particle_type == 'corrosion:rust_particle':
+                      rust_particle_count += 1
+          mod_registry = (root / 'main/java/com/corrosion/registry/ModRegistry.java').read_text(encoding='utf-8')
+          assert 'PARTICLES.register("rust_particle"' in mod_registry, 'rust particle is not registered under corrosion:rust_particle'
+          assert rust_particle_count > 0, 'no rusted biome uses the registered rust particle'
           print('Specification coverage checks passed:', ', '.join(checks), '+ Crusted Armadillo texture')
           PY
       - name: Build and test

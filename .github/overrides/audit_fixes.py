@@ -287,4 +287,42 @@ replace_once(
     "        if (height + 1 < CRUSH_HEIGHT) {",
 )
 
+# 7) Biome JSON must reference the exact particle registry id registered by
+# ModRegistry. The old "corrosion:rust" id did not exist; the registered id is
+# "corrosion:rust_particle", and the bad reference prevents worlds from loading.
+import json
+
+biome_dir = root / "main/resources/data/corrosion/worldgen/biome"
+biome_files = sorted(biome_dir.glob("rusted_*.json"))
+if not biome_files:
+    raise SystemExit(f"No generated rusted biome JSON files found under {biome_dir}")
+
+registered = (root / "main/java/com/corrosion/registry/ModRegistry.java").read_text(encoding="utf-8")
+if 'PARTICLES.register("rust_particle"' not in registered:
+    raise SystemExit("ModRegistry does not register corrosion:rust_particle")
+
+old_particle_ref = '"type": "corrosion:rust"'
+new_particle_ref = '"type": "corrosion:rust_particle"'
+fixed_biomes = 0
+registered_particle_biomes = 0
+for biome_file in biome_files:
+    biome_text = biome_file.read_text(encoding="utf-8")
+    if old_particle_ref in biome_text:
+        fixed_biomes += biome_text.count(old_particle_ref)
+        biome_text = biome_text.replace(old_particle_ref, new_particle_ref)
+        biome_file.write_text(biome_text, encoding="utf-8")
+    biome_data = json.loads(biome_text)
+    particle = biome_data.get("effects", {}).get("particle")
+    if particle is not None:
+        particle_type = particle.get("options", {}).get("type")
+        if particle_type == "corrosion:rust":
+            raise SystemExit(
+                f"{biome_file}: stale particle registry id corrosion:rust"
+            )
+        if particle_type == "corrosion:rust_particle":
+            registered_particle_biomes += 1
+
+if registered_particle_biomes == 0:
+    raise SystemExit("No rusted biome references the registered corrosion:rust_particle")
+
 print("Corrosion correctness fixes applied successfully.")
