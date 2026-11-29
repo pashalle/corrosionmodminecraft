@@ -39,15 +39,19 @@ jobs:
           PROJECT_DIR="$(dirname "$BUILD_FILE")"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
           echo "Project directory: $PROJECT_DIR"
-      - name: Apply flaky-rust fixes
+      - name: Apply corrosion fixes
         shell: bash
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: |
           set -euo pipefail
           cp "$GITHUB_WORKSPACE/.github/overrides/java/com/corrosion/block/FlakyRustBlock.java" main/java/com/corrosion/block/FlakyRustBlock.java
+          cp "$GITHUB_WORKSPACE/.github/overrides/java/com/corrosion/block/RustedBlock.java" main/java/com/corrosion/block/RustedBlock.java
+          cp "$GITHUB_WORKSPACE/.github/overrides/java/com/corrosion/fluid/ContaminatedWaterFluid.java" main/java/com/corrosion/fluid/ContaminatedWaterFluid.java
           cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/blockstates/flaky_rust.json" main/resources/assets/corrosion/blockstates/flaky_rust.json
           cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/textures/block/flaky_rust.png" main/resources/assets/corrosion/textures/block/flaky_rust.png
-      - name: Validate flaky-rust assets
+          cp "$GITHUB_WORKSPACE/.github/overrides/resources/assets/corrosion/textures/block/rust_shell.png" main/resources/assets/corrosion/textures/block/rust_shell.png
+          python "$GITHUB_WORKSPACE/.github/overrides/patch_sources.py"
+      - name: Validate corrosion fixes
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: |
           python - <<'PY'
@@ -55,13 +59,23 @@ jobs:
           from pathlib import Path
           state = json.loads(Path('main/resources/assets/corrosion/blockstates/flaky_rust.json').read_text())
           parts = state['multipart']
-          assert len(parts) == 6, f'expected six face models, got {len(parts)}'
+          assert len(parts) == 6
           assert all(p['apply']['model'] == 'corrosion:block/flaky_rust' for p in parts)
-          texture = Path('main/resources/assets/corrosion/textures/block/flaky_rust.png').read_bytes()
-          assert texture[:8] == b'\x89PNG\r\n\x1a\n'
-          width, height, depth, color_type = struct.unpack('>IIBB', texture[16:26])
-          assert (width, height, depth, color_type) == (16, 16, 8, 6), (width, height, depth, color_type)
-          print('Flaky-rust checks passed: six custom face models; 16x16 RGBA lichen-mask texture.')
+          for name in ('flaky_rust.png', 'rust_shell.png'):
+              data = Path('main/resources/assets/corrosion/textures/block', name).read_bytes()
+              assert data[:8] == b'\x89PNG\r\n\x1a\n'
+              width, height, depth, color_type = struct.unpack('>IIBB', data[16:26])
+              assert (width, height, depth, color_type) == (16, 16, 8, 6), (name, width, height, depth, color_type)
+          rust_shell = Path('main/resources/assets/corrosion/textures/block/rust_shell.png').read_bytes()
+          assert len(rust_shell) < 1000, 'rust shell should remain a tiny sparse RGBA overlay'
+          fluid = Path('main/java/com/corrosion/fluid/ContaminatedWaterFluid.java').read_text()
+          assert 'extends WaterFluid' in fluid and 'public boolean isSame(Fluid fluid)' in fluid
+          assert 'canBeReplacedWith' in fluid and '!isSame(fluid)' in fluid
+          config = Path('main/java/com/corrosion/Config.java').read_text()
+          assert 'desert:desert_sand' in config and 'conversion.sandWhitelist' in config
+          rusted = Path('main/java/com/corrosion/block/RustedBlock.java').read_text()
+          assert 'getCollisionShape' in rusted and 'source.defaultBlockState()' in rusted
+          print('Corrosion checks passed: water family/flow rules, rust specks, inherited collision, Desertification sand whitelist.')
           PY
       - name: Build and test
         working-directory: ${{ steps.source.outputs.project_dir }}
