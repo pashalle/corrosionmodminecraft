@@ -262,7 +262,9 @@ jobs:
           from pathlib import Path
           jar = next(Path('build/libs').glob('corrosion-*.jar'))
           with zipfile.ZipFile(jar) as archive:
-              names = set(archive.namelist())
+              entries = [entry.filename for entry in archive.infolist()]
+              names = set(entries)
+              assert len(entries) == len(names), 'merged JAR contains duplicate paths'
               assert archive.testzip() is None, 'merged JAR has a corrupt ZIP entry'
               expected = (
                   'dev/ripiters/rusted/Rusted.class',
@@ -280,6 +282,8 @@ jobs:
                   'data/rusted/recipe/cut_iron_block.json',
                   'data/create/recipe/crushing/rusted_iron_block.json',
                   'data/sable/tags/block/half_volume.json',
+                  'data/minecraft/tags/block/beacon_base_blocks.json',
+                  'data/minecraft/tags/block/needs_stone_tool.json',
                   'packs/create_compat/pack.mcmeta',
                   'rusted.mixins.json',
                   'icon.png',
@@ -310,7 +314,8 @@ jobs:
               metadata = archive.read('META-INF/neoforge.mods.toml').decode('utf-8')
               assert 'modId="corrosion"' in metadata and 'modId="rusted"' in metadata
               assert 'config="rusted.mixins.json"' in metadata
-              assert 'modId="create"\\ntype="optional"' in metadata
+              assert 'modId="create"' in metadata and 'versionRange="[6.0.8,)"' in metadata
+              assert 'issueTrackerURL="https://github.com/ripiters/Rusted/issues/"' in metadata
               tag = json.loads(archive.read('data/minecraft/tags/block/mineable/pickaxe.json'))
               assert 'corrosion:corroded_metal' in tag['values']
               assert 'rusted:cut_iron_slab' in tag['values']
