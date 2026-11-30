@@ -119,4 +119,93 @@ replace_once(
     '        if (state.getBlock() instanceof FallingBlock || Corrosion.isSandBlock(state)\n'
 )
 
+
+# ---------------------------------------------------------------------------
+# 0.2.3: contaminated-water flow and infection-engine fixes.
+#
+# (a) ChunkEvent.Load does not reliably register spawn chunks and forceload
+#     promotions on dedicated servers, which starved the whole infection
+#     engine (verified on a live headless server: armed sand carriers pulsed
+#     fine while chunk discovery stayed empty). Every 20 ticks the loaded
+#     chunk set is rebuilt from the chunk map's ticking holders, so engine
+#     ticks never starve regardless of event delivery.
+# (b) The set is rebuilt from scratch each pass: a purely additive set
+#     accumulates stale positions of chunks that unloaded after world-gen
+#     churn, and sampling those makes Level.getHeight() synchronously
+#     generate chunks on the server thread, collapsing the tick rate.
+# (c) Version bookkeeping for the fix release.
+replace_once(
+    'main/java/com/corrosion/corrosion/EngineEvents.java',
+    '    private static final Map<ResourceKey<Level>, Set<ChunkPos>> LOADED_CHUNKS = new ConcurrentHashMap<>();\n',
+    '''    private static final Map<ResourceKey<Level>, Set<ChunkPos>> LOADED_CHUNKS = new ConcurrentHashMap<>();
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+    /**
+     * NeoForge's ChunkEvent.Load proved unreliable for populating the loaded
+     * chunk set on dedicated servers (spawn chunks and forceload promotions
+     * never register, starving the whole scan engine - verified on a live
+     * headless server: armed sand carriers pulsed fine while chunk discovery
+     * stayed empty). Every 20 ticks the set is rebuilt from the chunk map's
+     * ticking holders, so engine ticks never starve regardless of event
+     * delivery, and stale unloaded positions never trigger sync chunk loads.
+     */
+    private static volatile java.lang.reflect.Method CHUNK_HOLDER_ITERATOR;
+
+    private static void resyncLoadedChunks(MinecraftServer server) {
+        boolean loggedFailure = false;
+        for (ServerLevel level : server.getAllLevels()) {
+            Set<ChunkPos> positions = LOADED_CHUNKS.computeIfAbsent(level.dimension(), k -> ConcurrentHashMap.newKeySet());
+            try {
+                java.lang.reflect.Method iterator = CHUNK_HOLDER_ITERATOR;
+                if (iterator == null) {
+                    iterator = level.getChunkSource().chunkMap.getClass().getDeclaredMethod("getChunks");
+                    iterator.setAccessible(true);
+                    CHUNK_HOLDER_ITERATOR = iterator;
+                    LOGGER.info("corrosion: chunk-holder resync hook installed ({})", iterator);
+                }
+                Iterable<?> holders = (Iterable<?>) iterator.invoke(level.getChunkSource().chunkMap);
+                positions.clear();
+                for (Object holderObj : holders) {
+                    if (holderObj instanceof net.minecraft.server.level.GenerationChunkHolder holder) {
+                        // Only ticking chunks matter: scheduled ticks (fluid
+                        // spread, carriers) and block ticks never run elsewhere.
+                        var fullStatus = holder.getFullStatus();
+                        if (fullStatus == net.minecraft.server.level.FullChunkStatus.BLOCK_TICKING
+                                || fullStatus == net.minecraft.server.level.FullChunkStatus.ENTITY_TICKING) {
+                            positions.add(holder.getPos());
+                        }
+                    }
+                }
+            } catch (Throwable throwable) {
+                if (!loggedFailure) {
+                    loggedFailure = true;
+                    LOGGER.warn("corrosion: chunk resync failed: {}", throwable.toString());
+                }
+            }
+        }
+    }
+''',
+)
+replace_once(
+    'main/java/com/corrosion/corrosion/EngineEvents.java',
+    '''        ensureServer(event.getServer());
+        long tick = event.getServer().getTickCount();
+        for (Map.Entry<ResourceKey<Level>, Set<ChunkPos>> entry : LOADED_CHUNKS.entrySet()) {''',
+    '''        ensureServer(event.getServer());
+        long tick = event.getServer().getTickCount();
+        if (tick % 20 == 0L) {
+            resyncLoadedChunks(event.getServer());
+        }
+        for (Map.Entry<ResourceKey<Level>, Set<ChunkPos>> entry : LOADED_CHUNKS.entrySet()) {''',
+)
+replace_once(
+    'gradle.properties',
+    'mod_version=0.2.2',
+    'mod_version=0.2.3',
+)
+replace_once(
+    'main/resources/META-INF/neoforge.mods.toml',
+    'version="0.2.2"',
+    'version="0.2.3"',
+)
+
 print('Corrosion CI patches applied successfully.')
