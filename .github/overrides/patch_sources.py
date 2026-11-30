@@ -2,6 +2,21 @@ from pathlib import Path
 
 root = Path.cwd()
 
+# --- 0.2.3 delivery: copy the verified scanner fix over the bundled baseline ---
+# EngineEvents in the source bundle still tracks chunks via ChunkEvent.Load alone,
+# which misses every chunk already fully loaded before the listener registered
+# (dedicated servers never scan their pre-generated spawn chunks). The override in
+# .github/overrides/java rebuilds the chunk set every second straight from
+# ChunkMap.getChunks() (reflected once, BLOCK_TICKING/ENTITY_TICKING only).
+# It is copied here so the specification patch below applies on top of it.
+import shutil
+
+overrides_dir = Path(__file__).resolve().parent
+engine_override = overrides_dir / 'java/com/corrosion/corrosion/EngineEvents.java'
+if not engine_override.is_file():
+    raise SystemExit('missing override: .github/overrides/java/com/corrosion/corrosion/EngineEvents.java')
+shutil.copyfile(engine_override, root / 'main/java/com/corrosion/corrosion/EngineEvents.java')
+
 def replace_once(path: str, old: str, new: str, count: int = 1) -> None:
     file = root / path
     text = file.read_text(encoding='utf-8')
@@ -9,6 +24,18 @@ def replace_once(path: str, old: str, new: str, count: int = 1) -> None:
     if actual != count:
         raise SystemExit(f'{path}: expected {count} occurrence(s), found {actual} for patch {old[:90]!r}')
     file.write_text(text.replace(old, new), encoding='utf-8')
+
+# Pin the build to 0.2.3 so the produced JAR carries the release version.
+replace_once(
+    'gradle.properties',
+    'mod_version=0.2.2',
+    'mod_version=0.2.3',
+)
+replace_once(
+    'main/resources/META-INF/neoforge.mods.toml',
+    'version="0.2.2"',
+    'version="0.2.3"',
+)
 
 # Liquid blocks must be replaceable so players can place blocks inside
 # contaminated water just as they can inside vanilla water. Apply to both
