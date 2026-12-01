@@ -1330,3 +1330,27 @@ replace_once(
 )
 
 print('Dynamic modded-block discovery priority and specification longcuts patched.')
+
+
+# Dynamic block + longcut regression checks (2026-12-01)
+registry_src = (root / 'main/java/com/corrosion/registry/ModRegistry.java').read_text(encoding='utf-8')
+mod_entry_src = (root / 'main/java/com/corrosion/CorrosionMod.java').read_text(encoding='utf-8')
+model_hook_src = (root / 'main/java/com/corrosion/client/RustedModelHooks.java').read_text(encoding='utf-8')
+baked_model_src = (root / 'main/java/com/corrosion/client/model/RustedBakedModel.java').read_text(encoding='utf-8')
+compat_src = (root / 'main/java/com/corrosion/compat/CompatHooks.java').read_text(encoding='utf-8')
+corrosion_src = (root / 'main/java/com/corrosion/corrosion/Corrosion.java').read_text(encoding='utf-8')
+assert 'EventPriority.LOWEST' in mod_entry_src, 'dynamic block scan must run after ordinary mod registrations'
+assert 'candidateSources::add' in registry_src and 'dynamicId = "rusted_"' in registry_src, 'modded block variant discovery/registration missing'
+assert 'RUSTED_BY_SOURCE.put(source, rusted)' in registry_src, 'dynamic rusted source mapping missing'
+assert 'ModelEvent.ModifyBakingResult' in model_hook_src and 'new RustedBakedModel' in model_hook_src, 'dynamic source-model wrapping missing'
+assert 'maximumSourceAlpha' in baked_model_src and 'UvToPosition' in baked_model_src, 'dynamic rust overlay texture/model generation missing'
+assert 'new RustedEntityBlock' in (root / 'main/java/com/corrosion/block/RustedBlock.java').read_text(encoding='utf-8'), 'modded block-entity wrapper missing'
+assert 'sourceEntityBlock.newBlockEntity' in (root / 'main/java/com/corrosion/block/RustedEntityBlock.java').read_text(encoding='utf-8'), 'modded block-entity factory delegation missing'
+assert 'path.contains("biomass")' in compat_src and 'path.startsWith("mat_")' in compat_src, 'infection biomass/mat compatibility scan incomplete'
+assert 'if (isDecayBlock(state))' in corrosion_src and 'ModRegistry.DECAYED_MASS' in corrosion_src, 'infection biomass must decay directly into decayed mass'
+assert 'p.equals("grass_block")' in corrosion_src and 'next = Blocks.DIRT' in corrosion_src, 'grass -> rusted dirt longcut missing'
+assert 'p.equals("moss_block")' in corrosion_src and 'next = Blocks.GRAVEL' in corrosion_src, 'moss -> rusted gravel longcut missing'
+assert 'p.endsWith("_concrete")' in corrosion_src and 'next = Blocks.CLAY' in corrosion_src, 'concrete -> rusted clay longcut missing'
+assert 'p.equals("soul_sand")' in corrosion_src and 'infectArea(level, pos, SOUL_SAND_INFECTION_RADIUS' in corrosion_src, 'soul sand radius infection -> sand longcut missing'
+assert all(token in corrosion_src for token in ('SCULK_CATALYST', 'SCULK_SENSOR', 'SCULK_SHRIEKER', 'Blocks.BONE_BLOCK', 'Blocks.SOUL_SAND')), 'sculk family -> bone/soul sand longcut incomplete'
+print('Dynamic modded-block model and conversion longcut regression checks passed.')
