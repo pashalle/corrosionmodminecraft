@@ -1293,7 +1293,7 @@ replace_once(
     '                // Discover blocks registered by mods which loaded before Corrosion.\n'
     '                // Block-entity blocks are excluded: their BlockEntityType registrations\n'
     '                // are tied to the original block and cannot be copied by a Block wrapper.',
-    '                // Discover modded blocks already present in the block registry at this point.\n'
+    '                // Discover blocks registered by other mods before this LOWEST-priority pass.\n'
     '                // EntityBlock sources are wrapped by RustedEntityBlock; their BlockEntityType\n'
     '                // valid-block sets are extended in registerRustedBlockEntityTypes.'
 )
