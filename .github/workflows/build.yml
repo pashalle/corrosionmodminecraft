@@ -358,16 +358,26 @@ jobs:
           set -euo pipefail
           printf '%s\n' 'Prepared by Corrosion build workflow; contains the fully patched Corrosion source and complete Rusted Modern 1.2.2 payload.' > "$PROJECT_DIR/.corrosion-prepared-source"
           tar -cJf "$RUNNER_TEMP/corrosion-source.tar.xz" --exclude=build --exclude=.git -C "$PROJECT_DIR" .
-          install -m 0644 "$RUNNER_TEMP/corrosion-source.tar.xz" .github/workflows/corrosion-source.tar.xz
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add .github/workflows/corrosion-source.tar.xz
-          if git diff --cached --quiet; then
-            echo 'Source tarball is already current.'
-          else
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            install -m 0644 "$RUNNER_TEMP/corrosion-source.tar.xz" .github/workflows/corrosion-source.tar.xz
+            git add .github/workflows/corrosion-source.tar.xz
+            if git diff --cached --quiet; then
+              echo 'Source tarball is already current.'
+              exit 0
+            fi
             git commit -m 'Update prepared Corrosion source tarball'
-            git push origin HEAD:main
-          fi
+            if git push origin HEAD:main; then
+              echo 'Prepared source tarball committed to main.'
+              exit 0
+            fi
+            echo "Push raced with another main update (attempt $attempt); retrying against latest main."
+          done
+          echo 'Could not update source tarball after three push attempts.' >&2
+          exit 1
       - name: Upload build outputs and source snapshot
         if: always()
         uses: actions/upload-artifact@v4
