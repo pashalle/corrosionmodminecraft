@@ -6,7 +6,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -349,29 +349,15 @@ jobs:
 
           print("Full Rusted 1.2.2 payload verified in", jar.name, counts)
           PY
-      - name: Update the prepared source tarball
-        if: steps.source.outputs.prepared != 'true' && success()
+      - name: Generate prepared source tarball
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
         run: |
           set -euo pipefail
-          printf '%s\n' 'Prepared by Corrosion build workflow; contains the fully patched Corrosion source and complete Rusted Modern 1.2.2 payload.' > "$PROJECT_DIR/.corrosion-prepared-source"
-          tar -cJf "$RUNNER_TEMP/corrosion-source.tar.xz" --exclude=build --exclude=.git -C "$PROJECT_DIR" .
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git fetch origin main
-          git reset --hard origin/main
-          install -m 0644 "$RUNNER_TEMP/corrosion-source.tar.xz" .github/workflows/corrosion-source.tar.xz
-          git add .github/workflows/corrosion-source.tar.xz
-          if git diff --cached --quiet; then
-            echo 'Source tarball is already current.'
-            exit 0
-          fi
-          git commit -m 'Update prepared Corrosion source tarball'
-          SOURCE_BRANCH="automation/corrosion-source-tarball-${GITHUB_RUN_NUMBER}"
-          echo "Publishing updated source archive on $SOURCE_BRANCH"
-          git push origin "HEAD:refs/heads/$SOURCE_BRANCH"
+          printf '%s\n' 'Prepared Corrosion source snapshot; includes all applied fixes and the complete Rusted Modern 1.2.2 payload.' > "$PROJECT_DIR/.corrosion-prepared-source"
+          tar -cJf "$GITHUB_WORKSPACE/corrosion-source.tar.xz" --exclude=build --exclude=.git -C "$PROJECT_DIR" .
+          ls -lh "$GITHUB_WORKSPACE/corrosion-source.tar.xz"
       - name: Upload build outputs and source snapshot
         if: always()
         uses: actions/upload-artifact@v4
@@ -379,7 +365,7 @@ jobs:
           name: corrosion-build-${{ github.run_number }}
           path: |
             extracted/
-            .github/workflows/corrosion-source.tar.xz
+            corrosion-source.tar.xz
             **/build/libs/*.jar
             **/build/reports/tests/
             **/build/test-results/
