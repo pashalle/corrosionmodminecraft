@@ -1275,3 +1275,58 @@ public final class RustedBakedModel implements BakedModel {
 (root / "main/java/com/corrosion/client/model/RustedBakedModel.java").write_text(
     rusted_model_source, encoding="utf-8")
 print("Rusted overlay now intersects source texture alpha and follows per-quad UV geometry.")
+
+
+# Dynamic modded-block and longcut refinements (2026-12-01)
+# Register the discovery pass at the lowest mod-bus priority so it observes
+# as many other mods' block registrations as the lifecycle permits.
+replace_once(
+    'main/java/com/corrosion/CorrosionMod.java',
+    '        modBus.addListener(this::onRegisterBlocks);',
+    '        modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, this::onRegisterBlocks);'
+)
+
+# The registry pass now wraps EntityBlock sources and extends their valid-block
+# sets later; remove the obsolete comment claiming those sources are excluded.
+replace_once(
+    'main/java/com/corrosion/registry/ModRegistry.java',
+    '                // Discover blocks registered by mods which loaded before Corrosion.\n'
+    '                // Block-entity blocks are excluded: their BlockEntityType registrations\n'
+    '                // are tied to the original block and cannot be copied by a Block wrapper.',
+    '                // Discover modded blocks already present in the block registry at this point.\n'
+    '                // EntityBlock sources are wrapped by RustedEntityBlock; their BlockEntityType\n'
+    '                // valid-block sets are extended in registerRustedBlockEntityTypes.'
+)
+
+# Include infection-mod biomass/mat naming conventions in automatic decayed-mass
+# compatibility detection. Match "mat" as a path token, not as an arbitrary
+# substring (which would catch unrelated names such as "material").
+replace_once(
+    'main/java/com/corrosion/compat/CompatHooks.java',
+    '                if (path.contains("biomass") || path.contains("flesh")\n'
+    '                        || path.contains("growth") || path.contains("infected")) {',
+    '                if (path.contains("biomass") || path.contains("flesh")\n'
+    '                        || path.contains("growth") || path.contains("infected")\n'
+    '                        || path.equals("mat") || path.startsWith("mat_")\n'
+    '                        || path.endsWith("_mat") || path.contains("_mat_")\n'
+    '                        || path.endsWith("_mats") || path.contains("_mats_")) {'
+)
+
+# The specification's sculk longcut applies to the whole vanilla sculk family:
+# sculk, vein, catalyst, sensor and shrieker all decay to bone block or soul sand.
+replace_once(
+    'main/java/com/corrosion/corrosion/Corrosion.java',
+    '        if (block == Blocks.SCULK || block == Blocks.SCULK_VEIN) {',
+    '        if (block == Blocks.SCULK || block == Blocks.SCULK_VEIN\n'
+    '                || block == Blocks.SCULK_CATALYST || block == Blocks.SCULK_SENSOR\n'
+    '                || block == Blocks.SCULK_SHRIEKER) {'
+)
+replace_once(
+    'main/java/com/corrosion/corrosion/Corrosion.java',
+    '        } else if (p.equals("sculk") || p.equals("sculk_vein")) {',
+    '        } else if (p.equals("sculk") || p.equals("sculk_vein")\n'
+    '                || p.equals("sculk_catalyst") || p.equals("sculk_sensor")\n'
+    '                || p.equals("sculk_shrieker")) {'
+)
+
+print('Dynamic modded-block discovery priority and specification longcuts patched.')
