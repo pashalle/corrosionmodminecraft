@@ -356,7 +356,7 @@ jobs:
           PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
         run: |
           set -euo pipefail
-          printf '%s\\n' 'Prepared by Corrosion build workflow; contains the fully patched Corrosion source and complete Rusted Modern 1.2.2 payload.' > "$PROJECT_DIR/.corrosion-prepared-source"
+          printf '%s\n' 'Prepared by Corrosion build workflow; contains the fully patched Corrosion source and complete Rusted Modern 1.2.2 payload.' > "$PROJECT_DIR/.corrosion-prepared-source"
           tar -cJf "$RUNNER_TEMP/corrosion-source.tar.xz" --exclude=build --exclude=.git -C "$PROJECT_DIR" .
           install -m 0644 "$RUNNER_TEMP/corrosion-source.tar.xz" .github/workflows/corrosion-source.tar.xz
           git config user.name 'github-actions[bot]'
