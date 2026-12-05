@@ -136,19 +136,54 @@ try:
         raise SystemExit("lang key block.corrosion.flaky_rust missing")
 
     for rel in [
-        "data/corrosion/worldgen/structure/rust_skyscrapers.json",
-        "data/corrosion/worldgen/template_pool/rust_skyscrapers.json",
-        "data/corrosion/worldgen/structure_set/rust_skyscrapers.json",
-        "data/corrosion/tags/worldgen/biome/has_skyscrapers.json",
-        "data/corrosion/structure/rust_skyscraper_a.nbt",
-        "data/corrosion/structure/rust_skyscraper_b.nbt",
-        "data/corrosion/structure/rust_skyscraper_c.nbt",
+        "data/corrosion/worldgen/structure/skyscraper.json",
+        "data/corrosion/worldgen/template_pool/skyscraper/start.json",
+        "data/corrosion/worldgen/structure_set/skyscrapers.json",
+        "data/corrosion/tags/worldgen/biomes/has_structure/skyscrapers.json",
+        "data/corrosion/structure/skyscraper/tower_a.nbt",
+        "data/corrosion/structure/skyscraper/tower_b.nbt",
+        "data/corrosion/structure/skyscraper/tower_c.nbt",
         "assets/corrosion/particles/rust.json",
+        "assets/corrosion/particles/rust_particle.json",
         "dev/ripiters/rusted/client/ScrapeClientHandlers.class",
         "dev/ripiters/rusted/mixin/BlockStateBaseMixin.class",
     ]:
         if not (res / rel).is_file():
             raise SystemExit(f"missing required file: {rel}")
+
+    # Validate exact registry names and placement values from Corrosion 0.2.4.
+    structure = json.loads((res / "data/corrosion/worldgen/structure/skyscraper.json").read_text(encoding="utf-8"))
+    if structure.get("start_pool") != "corrosion:skyscraper/start":
+        raise SystemExit("skyscraper structure start_pool mismatch")
+    if structure.get("biomes") != "#corrosion:has_structure/skyscrapers":
+        raise SystemExit("skyscraper biome tag reference mismatch")
+
+    structure_set = json.loads((res / "data/corrosion/worldgen/structure_set/skyscrapers.json").read_text(encoding="utf-8"))
+    placement = structure_set.get("placement", {})
+    if placement.get("spacing") != 24 or placement.get("separation") != 8 or placement.get("salt") != 711024:
+        raise SystemExit(f"skyscraper placement mismatch: {placement}")
+    if structure_set.get("structures", [{}])[0].get("structure") != "corrosion:skyscraper":
+        raise SystemExit("skyscraper structure-set target mismatch")
+
+    biome_tag = json.loads((res / "data/corrosion/tags/worldgen/biomes/has_structure/skyscrapers.json").read_text(encoding="utf-8"))
+    if len(biome_tag.get("values", [])) != 17:
+        raise SystemExit(f"expected 17 skyscraper biome entries, found {len(biome_tag.get('values', []))}")
+
+    template_pool = json.loads((res / "data/corrosion/worldgen/template_pool/skyscraper/start.json").read_text(encoding="utf-8"))
+    locations = {
+        entry.get("element", {}).get("location")
+        for entry in template_pool.get("elements", [])
+    }
+    if locations != {
+        "corrosion:skyscraper/tower_a",
+        "corrosion:skyscraper/tower_b",
+        "corrosion:skyscraper/tower_c",
+    }:
+        raise SystemExit(f"skyscraper template pool mismatch: {locations}")
+
+    config_source = (java / "com/corrosion/Config.java").read_text(encoding="utf-8")
+    if "weather.flakyToRustDryChance" not in config_source:
+        raise SystemExit("dry flaky-rust config key mismatch")
 
     json_files = 0
     for p in res.rglob("*.json"):

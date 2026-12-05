@@ -1,50 +1,76 @@
 # Corrosion 0.2.4 — Release Notice
 
-**Corrosion 0.2.4** (with bundled Rusted Modern 1.2.2) for **Minecraft 1.21.1 / NeoForge 21.1.235**.
+**Corrosion 0.2.4** (with bundled Rusted Modern 1.2.2) targets
+**Minecraft 1.21.1 / NeoForge 21.1.235**. One JAR declares both the
+`corrosion` and `rusted` mod IDs.
 
 ## What's new
 
-### Flaky rust faces fixed — no more opposite-side textures
-Placing flaky rust (or a galvanized layer) used to render the coating on the
-face opposite the one you clicked. Placement now uses the exact vanilla
-glow-lichen convention: the stored face points **toward the host block**, so
-what you aim at is what you get. The same convention now governs survival and
-neighbor updates for both coating blocks.
+### Flaky-rust faces fixed
+
+Flaky rust and galvanized layers now use the vanilla glow-lichen convention:
+the stored face points **toward the host block**. Placement, survival and
+neighbor updates use the same orientation.
 
 ### Multiside placement
-Flaky rust is a true multiface coating now: click an existing coating with
-another flaky rust item and the new face is **added** to it, vanilla-lichen
-style. Clicking an existing galvanized layer with another galvanized layer does
-the same. Placing into water still produces a waterlogged coating.
 
-### Passive conversion — rust never stalls without weather
-New config: `weather.dryFlakyToRustChance` (default `0.005`). Flaky rust now
-evolve into a full rust block even with **no rain, no snow and no water**
-around, just more slowly. Wet spots keep the faster `weather.flakyToRustChance`
-rate. Spread pulses were already passive (`spread.dryIntervalTicks`); the
-evolution step is what never stalled — now it can't.
+Using another flaky-rust item on an existing flaky-rust coating adds a
+vacant face. Galvanized layers behave the same way with their own item.
+Waterlogged placement remains supported.
 
-Glow lichen also converts correctly now: every face the lichen was attached to
-is carried over to the flaky rust that replaces it (previously it became a
-single coating facing the wrong way and lost the rest).
+### Passive conversion
 
-### Concrete–iron skyscrapers in worldgen
-Three new generated structures — ruined modern high-rises of gray concrete
-curtain walls, iron-block frame columns, barred windows and floor plates —
-spawn across temperate overworld biomes (plains, forest, taiga, savanna,
-meadow and friends; spacing 52 / separation 26). Let the rust get to them:
-iron frames rust, concrete decays through the chain. Templates:
-`rust_skyscraper_a/b/c` (16×47×16, 14×31×12, 14×34×14; 9,590 blocks total),
-regenerated deterministically by `gen_nbt.py`.
+The dry evolution setting is
+`weather.flakyToRustDryChance` (default `0.005`). Wet evolution remains
+`weather.flakyToRustChance` (default `0.02`). The order of the words in
+the dry setting is part of the config key.
 
-## Downloads
-- `corrosion-0.2.4.jar` — drop into `mods/` (replaces the separate Rusted jar;
-  the `rusted` mod is bundled).
-- `corrosion-source-0.2.4.tar.xz` — complete buildable source tree.
+### Glow-lichen conversion
+
+Every lichen attachment face and its waterlogged state are carried into the
+flaky-rust replacement.
+
+### Concrete-and-iron skyscrapers
+
+The JAR contains three data-driven jigsaw templates. The structure ID is
+`corrosion:skyscraper`, the structure set is `corrosion:skyscrapers`,
+and the start pool is `corrosion:skyscraper/start`. The biome tag
+`#corrosion:has_structure/skyscrapers` contains 17 vanilla biomes.
+Random-spread placement uses spacing 24, separation 8 and salt 711024.
+
+| Template | Dimensions | Non-air blocks |
+|---|---:|---:|
+| `tower_a` | 11 × 40 × 11 | 2,485 |
+| `tower_b` | 9 × 28 × 9 | 1,282 |
+| `tower_c` | 13 × 16 × 13 | 1,367 |
+| **Total** | **9,812 cells** | **5,134** |
+
+The NBT files are located at
+`data/corrosion/structure/skyscraper/tower_a.nbt`,
+`tower_b.nbt` and `tower_c.nbt`.
+
+## Combined mod metadata
+
+`META-INF/neoforge.mods.toml` declares Corrosion 0.2.4 and bundled Rusted
+Modern 1.2.2+mc1.21.1-neoforge. Do not install the separate Rusted Modern JAR
+alongside this combined JAR.
+
+## Artifact and source status
+
+The supplied binary is audited in `RELEASE_AUDIT_0.2.4.md`. A copy patched
+with the repository's four resource overrides is distributed separately;
+the only changed JAR entry is the Crusted Armadillo texture.
+
+The current GitHub repository still lacks the remaining source-bundle
+segments required by `apply_024.py`, and no Actions workflow YAML is
+currently present. The repository is therefore not yet a complete,
+reproducible 0.2.4 source release. The binary artifact should not be described
+as a fresh build from the current checked-in source tree.
 
 ## Upgrade notes
-- Version jumps 0.2.3 → 0.2.4; config keys are additive only
-  (`weather.dryFlakyToRustChance`), existing configs keep working.
-- Servers and clients should both update; the coating placement fix and the
-  multiside behaviour change how block states are written, but old worlds load
-  as-is.
+
+- The dry-conversion config key is `weather.flakyToRustDryChance`; the wet
+  key remains `weather.flakyToRustChance`.
+- Servers and clients should both update. Existing worlds load as-is; the
+  changed coating placement and multiface behavior affect newly written
+  block states.
