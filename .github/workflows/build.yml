@@ -1,0 +1,225 @@
+name: Build Corrosion 0.2.4
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: corrosion-024-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Apply 0.2.4 updates, build, and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Verify source archive and 0.2.4 update bundles
+        id: inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ARCHIVE='.github/workflows/corrosion-source-prepared.tar.xz (1).tar'
+          APPLIER='.github/overrides/apply_024.py'
+
+          test -f "$ARCHIVE" || {
+            echo "::error title=Missing source archive::Expected $ARCHIVE"
+            exit 1
+          }
+          test -f "$APPLIER" || {
+            echo "::error title=Missing 0.2.4 applier::Expected $APPLIER"
+            exit 1
+          }
+
+          # apply_024.py reassembles these text bundles into the authoritative
+          # 0.2.4 Java/resources payload. Do not silently build the 0.2.3 base
+          # archive when any segment is absent.
+          required=(
+            java_p1.txt
+            java_p2.txt
+            java_p3.txt
+            java_p4.txt
+            res_core_p1.txt
+            lang_p1.txt
+            lang_p2.txt
+            classes_p1.txt
+            scripts_p1.txt
+          )
+          missing=()
+          for file in "${required[@]}"; do
+            if [[ ! -s ".github/overrides/$file" ]]; then
+              missing+=(".github/overrides/$file")
+            fi
+          done
+
+          if (("${#missing[@]}")); then
+            printf '::error title=Incomplete Corrosion 0.2.4 source bundle::Missing required bundle segment(s): %s\n' "${missing[*]}"
+            {
+              echo '### Corrosion 0.2.4 build blocked'
+              echo
+              echo 'The source archive is present, but the authoritative update bundle is incomplete.'
+              echo
+              for file in "${missing[@]}"; do echo "- `$file`"; done
+              echo
+              echo 'No 0.2.3 fallback build was performed.'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          tar -tf "$ARCHIVE" >/dev/null
+          echo 'inputs_ok=true' >> "$GITHUB_OUTPUT"
+
+      - name: Extract 0.2.3 source baseline
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_ROOT="$RUNNER_TEMP/corrosion-source"
+          mkdir -p "$SOURCE_ROOT"
+          tar -xf '.github/workflows/corrosion-source-prepared.tar.xz (1).tar' -C "$SOURCE_ROOT"
+
+          BUILD_FILE="$(find "$SOURCE_ROOT" -type f -name build.gradle -print -quit)"
+          if [[ -z "$BUILD_FILE" ]]; then
+            echo '::error title=Invalid source archive::No build.gradle found after extraction.'
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$BUILD_FILE")"
+          test -f "$PROJECT_DIR/main/resources/META-INF/neoforge.mods.toml"
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Extracted project: $PROJECT_DIR"
+
+      - name: Set up Temurin JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Gradle 8.14.6
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.14.6'
+          cache-provider: basic
+
+      - name: Apply authoritative Corrosion 0.2.4 overrides
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/.github/overrides/apply_024.py"
+
+      - name: Compile, run available tests, and package the mod
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: gradle --no-daemon clean build
+
+      - name: Verify Corrosion 0.2.4 JAR contents
+        id: verify
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import tomllib
+          import zipfile
+          from pathlib import Path
+
+          jars = sorted(Path('build/libs').glob('*.jar'))
+          assert len(jars) == 1, f'Expected exactly one mod JAR, found: {jars}'
+          jar = jars[0]
+
+          with zipfile.ZipFile(jar) as zf:
+              names_list = [i.filename for i in zf.infolist()]
+              names = set(names_list)
+              assert len(names_list) == len(names), 'Duplicate ZIP paths in output JAR'
+              assert zf.testzip() is None, 'Corrupt ZIP entry in output JAR'
+
+              descriptor = tomllib.loads(zf.read('META-INF/neoforge.mods.toml').decode('utf-8'))
+              mods = {m['modId']: m['version'] for m in descriptor['mods']}
+              assert mods.get('corrosion') == '0.2.4', mods
+              assert mods.get('rusted') == '1.2.2+mc1.21.1-neoforge', mods
+              assert any(m.get('config') == 'rusted.mixins.json' for m in descriptor.get('mixins', []))
+
+              required = (
+                  'assets/corrosion/particles/rust.json',
+                  'assets/corrosion/particles/rust_particle.json',
+                  'assets/corrosion/textures/entity/crusted_armadillo.png',
+                  'data/corrosion/worldgen/structure/skyscraper.json',
+                  'data/corrosion/worldgen/template_pool/skyscraper/start.json',
+                  'data/corrosion/worldgen/structure_set/skyscrapers.json',
+                  'data/corrosion/tags/worldgen/biomes/has_structure/skyscrapers.json',
+                  'data/corrosion/structure/skyscraper/tower_a.nbt',
+                  'data/corrosion/structure/skyscraper/tower_b.nbt',
+                  'data/corrosion/structure/skyscraper/tower_c.nbt',
+                  'META-INF/rusted-resource-manifest.json',
+                  'dev/ripiters/rusted/mixin/BlockStateBaseMixin.class',
+              )
+              missing = [name for name in required if name not in names]
+              assert not missing, f'Missing required 0.2.4 payload entries: {missing}'
+
+              json_count = 0
+              for name in names:
+                  if name.endswith('.json'):
+                      json.loads(zf.read(name).decode('utf-8-sig'))
+                      json_count += 1
+
+              structure = json.loads(zf.read('data/corrosion/worldgen/structure/skyscraper.json'))
+              assert structure['start_pool'] == 'corrosion:skyscraper/start', structure
+              assert structure['biomes'] == '#corrosion:has_structure/skyscrapers', structure
+
+              structure_set = json.loads(zf.read('data/corrosion/worldgen/structure_set/skyscrapers.json'))
+              placement = structure_set['placement']
+              assert (placement['spacing'], placement['separation'], placement['salt']) == (24, 8, 711024), placement
+              assert structure_set['structures'][0]['structure'] == 'corrosion:skyscraper'
+
+              biome_tag = json.loads(zf.read('data/corrosion/tags/worldgen/biomes/has_structure/skyscrapers.json'))
+              assert len(biome_tag['values']) == 17, len(biome_tag['values'])
+
+              rusted_manifest = json.loads(zf.read('META-INF/rusted-resource-manifest.json'))
+              assert rusted_manifest['source_file_count'] == 326
+              assert rusted_manifest['imported_file_count'] == 324
+
+          with zipfile.ZipFile(jar) as zf:
+              config_class = zf.read('com/corrosion/Config.class')
+          assert b'weather.flakyToRustDryChance' in config_class, 'Correct dry flaky-rust config key is absent from Config.class'
+
+          print(f'Verified {jar}: {len(names)} entries, {json_count} JSON files, mods={mods}')
+          PY
+
+      - name: Stage JAR, reports, and prepared source archive
+        if: success()
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIST="$GITHUB_WORKSPACE/dist"
+          mkdir -p "$DIST/reports"
+          cp build/libs/*.jar "$DIST/"
+          if [[ -d build/reports ]]; then cp -R build/reports/. "$DIST/reports/"; fi
+          if [[ -d build/test-results ]]; then cp -R build/test-results "$DIST/reports/"; fi
+
+          printf '%s\n' 'Prepared Corrosion 0.2.4 source snapshot; generated by apply_024.py and verified by CI.' > .corrosion-prepared-source
+          tar -cJf "$DIST/corrosion-source-0.2.4.tar.xz" --exclude=build --exclude=.git -C . .
+          sha256sum "$DIST"/*.jar "$DIST"/corrosion-source-0.2.4.tar.xz
+
+      - name: Upload JAR, source archive, and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: corrosion-0.2.4-build-output
+          if-no-files-found: ignore
+          path: |
+            dist/*.jar
+            dist/corrosion-source-0.2.4.tar.xz
+            dist/reports/**
