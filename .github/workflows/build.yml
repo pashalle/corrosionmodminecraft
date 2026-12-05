@@ -70,7 +70,7 @@ jobs:
               echo
               echo 'The source archive is present, but the authoritative update bundle is incomplete.'
               echo
-              for file in "${missing[@]}"; do echo "- `$file`"; done
+              for file in "${missing[@]}"; do printf -- '- %s\n' "$file"; done
               echo
               echo 'No 0.2.3 fallback build was performed.'
             } >> "$GITHUB_STEP_SUMMARY"
